@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#111111" />
+<meta name="theme-color" content="#3d2502" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,7 +23,22 @@
     --bg-base: #3d2502;
   }
   html, body { height: 100%; }
-  html { background: var(--bg-base); }
+  /* iOSホーム画面アプリ(black-translucent + viewport-fit=cover)では
+     レイアウトビューポートの高さが「画面高 − 上部セーフエリア」になり、
+     100lvhやposition:fixed;inset:0が物理的な下端まで届かず、
+     下に上部セーフエリア分(約47pt)の帯が残る。実測でも帯は約46ptだった。
+     対策として背景は上部セーフエリア分だけ余分に伸ばし、
+     htmlのキャンバス背景にも同じグラデーションを敷いて二重に覆う。
+     帯の色はグラデーション下端色(--bg-base)だが、放射グラデーションの
+     明るさが乗る分だけ実際のグラデーション下部より濃く見えるため、
+     色を合わせるだけでは消えず、覆い切ることが必要 */
+  html {
+    background-color: var(--bg-base);
+    background-image: var(--bg-gradient);
+    background-repeat: no-repeat;
+    background-size: 100% calc(100vh + env(safe-area-inset-top, 0px));
+    background-size: 100% calc(100lvh + env(safe-area-inset-top, 0px));
+  }
   body {
     font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     -webkit-tap-highlight-color: transparent;
@@ -31,7 +46,8 @@
   }
   body::before {
     content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 0; pointer-events: none;
-    height: 100vh; height: 100lvh;
+    height: calc(100vh + env(safe-area-inset-top, 0px) + 2px);
+    height: calc(100lvh + env(safe-area-inset-top, 0px) + 2px);
     background: var(--bg-gradient);
   }
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; min-height: 2rem; }
@@ -39,10 +55,20 @@
   img { -webkit-user-drag: none; user-select: none; }
   #app { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: hidden; }
   /* ホーム画面アプリでは画面最下部(ホームインジケータの裏)まで伸ばす。
-     これがないと下に余白の帯が出て、タブバーもその分浮く */
+     ビューポートが上部セーフエリア分だけ短いので、その分を足す。
+     これがないと下に余白の帯が出て、タブバーもその分浮く。
+     display-modeが効かないiOS向けにJSが付ける.standaloneでも同じにする */
   @media (display-mode: standalone), (display-mode: fullscreen) {
-    #app { height: 100vh; height: 100lvh; bottom: auto; }
-    .sheet-backdrop { height: 100vh; height: 100lvh; bottom: auto; }
+    #app, .sheet-backdrop {
+      height: calc(100vh + env(safe-area-inset-top, 0px));
+      height: calc(100lvh + env(safe-area-inset-top, 0px));
+      bottom: auto;
+    }
+  }
+  html.standalone #app, html.standalone .sheet-backdrop {
+    height: calc(100vh + env(safe-area-inset-top, 0px));
+    height: calc(100lvh + env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
   #main { position: relative; flex: 1; min-height: 0; }
   .glass-soft {
@@ -552,6 +578,12 @@
 
 <script>
 "use strict";
+/* iOSホーム画面アプリ判定。display-mode:standaloneが効かない環境でも
+   下端まで伸ばすCSS(html.standalone)を確実に当てる */
+if (navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)) {
+  document.documentElement.classList.add("standalone");
+}
 /* ============================================================
    レコードプレーヤー個人用 — Spotify Web API 直接連携 (PKCE)
    キューには一切触らない。曲が変わるのはユーザーの操作か、
