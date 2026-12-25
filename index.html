@@ -18,12 +18,12 @@
   body {
     font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     -webkit-tap-highlight-color: transparent;
-    color: #fff; overflow: hidden; background: #111;
+    color: #fff; overflow: hidden; background: #111; overscroll-behavior: none;
   }
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; min-height: 2rem; }
   input { font: inherit; }
   img { -webkit-user-drag: none; user-select: none; }
-  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
   #main { position: relative; flex: 1; min-height: 0; }
   .glass-soft {
     background: rgba(14,14,18,0.30); border: 1px solid rgba(255,255,255,0.26);
@@ -54,8 +54,9 @@
   }
   #stage.compact { width: min(112vw, max(170px, calc(100dvh - 440px))); }
   @media (min-width: 1024px) {
-    #stage { width: min(92vw, max(300px, calc(100dvh - 220px)), 940px); transform: translateX(-20vw); }
-    #stage.compact { width: min(92vw, max(240px, calc(100dvh - 422px)), 900px); transform: translateX(-20vw); }
+    /* 盤＋アームの塊が画面中央に来るよう、少しだけ右へ寄せる */
+    #stage { width: min(92vw, max(300px, calc(100dvh - 240px)), 900px); transform: translateX(7%); }
+    #stage.compact { width: min(92vw, max(240px, calc(100dvh - 442px)), 860px); transform: translateX(7%); }
   }
   #discShadow {
     position: absolute; left: -8%; top: 92%; width: 78%; height: 8%; border-radius: 50%;
@@ -95,7 +96,7 @@
   }
   #armSvg { position: absolute; inset: 0; z-index: 30; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   #grip {
-    position: absolute; z-index: 40; width: 80px; height: 80px; border-radius: 999px;
+    position: absolute; z-index: 40; width: 92px; height: 92px; border-radius: 999px;
     transform: translate(-50%,-50%); cursor: grab; touch-action: none; outline: none;
   }
   #grip:active { cursor: grabbing; }
@@ -136,7 +137,7 @@
   #deviceWrap { position: relative; margin-top: 4px; }
   #deviceBtn { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 11px; font-weight: 600; min-height: 32px; }
   #deviceMenu {
-    position: absolute; bottom: 100%; left: 0; z-index: 50; margin-bottom: 8px; min-width: 200px;
+    position: absolute; bottom: 100%; left: 0; z-index: 50; margin-bottom: 8px; min-width: 248px; max-width: calc(100vw - 32px);
     border-radius: 16px; padding: 6px; background: rgba(16,16,20,0.94);
     border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 16px 40px rgba(0,0,0,0.45);
   }
@@ -144,6 +145,9 @@
   .device-item .dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; background: rgba(255,255,255,0.35); }
   .device-item .dot.on { background: #fff; }
   .device-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .device-item:disabled { opacity: 0.45; cursor: default; }
+  .device-hint { padding: 8px 12px; font-size: 12px; line-height: 1.55; }
+  .device-refresh { display: block; width: 100%; margin-top: 4px; border-radius: 12px; padding: 9px 12px; text-align: center; font-size: 13px; font-weight: 800; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); }
   #controls { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-shrink: 0; }
   @media (min-width: 1024px) { #controls { justify-content: flex-end; } }
   .ctl-group { display: flex; align-items: flex-end; gap: 10px; }
@@ -175,7 +179,7 @@
 
   /* ---------- browse ---------- */
   #browseView { position: absolute; inset: 0; display: none; flex-direction: column; }
-  .browse-inner { margin: 0 auto; width: 100%; max-width: 56rem; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
+  .browse-inner { margin: 0 auto; width: 100%; max-width: 48rem; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
   .browse-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .browse-head h2 { font-size: 18px; font-weight: 800; }
   .chip-row { margin-top: 12px; display: flex; flex-shrink: 0; gap: 8px; }
@@ -183,15 +187,13 @@
   .chip.selected { background: rgba(255,255,255,0.92); color: #111; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); }
   #searchInput {
     margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 999px; padding: 10px 16px;
-    font-size: 15px; color: #fff; outline: none;
+    font-size: 16px; color: #fff; outline: none;
   }
   #searchInput::placeholder { color: rgba(255,255,255,0.55); }
-  .scroll-area { margin-top: 16px; min-height: 0; flex: 1; overflow-y: auto; padding-bottom: 16px; -webkit-overflow-scrolling: touch; }
+  .scroll-area { margin-top: 16px; min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-bottom: 12px; -webkit-overflow-scrolling: touch; }
   .section-title { margin-bottom: 10px; font-size: 14px; font-weight: 800; letter-spacing: 0.02em; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px; row-gap: 20px; }
-  @media (min-width: 640px) { .grid { grid-template-columns: repeat(4, 1fr); } }
-  @media (min-width: 768px) { .grid { grid-template-columns: repeat(5, 1fr); } }
-  .tile { display: block; text-align: left; width: 100%; transition: transform 120ms ease; content-visibility: auto; contain-intrinsic-size: auto 190px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; row-gap: 20px; }
+  .tile { display: block; text-align: left; width: 100%; min-width: 0; transition: transform 120ms ease; content-visibility: auto; contain-intrinsic-size: auto 190px; }
   .tile:active { transform: scale(0.98); }
   .tile .cover { position: relative; display: block; aspect-ratio: 1; width: 100%; overflow: hidden; border-radius: 14px; background: rgba(0,0,0,0.28); box-shadow: 0 10px 24px rgba(0,0,0,0.32); }
   .tile.current .cover { box-shadow: 0 0 0 2px rgba(255,255,255,0.95), 0 12px 26px rgba(0,0,0,0.38); }
@@ -201,6 +203,14 @@
   .tile .t-sub { margin-top: 2px; display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cover-fallback { display: flex; height: 100%; width: 100%; align-items: center; justify-content: center; }
   .cover-fallback svg { width: 68%; height: 68%; }
+  .liked-cover { display: flex; height: 100%; width: 100%; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #450af5 0%, #7b6cf0 52%, #c4efd9 135%); }
+  .liked-cover svg { width: 46%; height: 46%; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.30)); }
+  #detailSearch {
+    margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 999px; padding: 10px 16px;
+    font-size: 16px; color: #fff; outline: none;
+  }
+  #detailSearch::placeholder { color: rgba(255,255,255,0.55); }
   .empty-msg { padding: 40px 0; text-align: center; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
   .skeleton { animation: pulse 1.4s ease-in-out infinite; }
@@ -356,7 +366,7 @@
               </g>
             </g>
           </svg>
-          <div id="grip" role="slider" aria-label="針（ドラッグで位置を変える、右の休止位置へ戻すと停止）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div>
+          <div id="grip" role="slider" aria-label="針（ドラッグで溝の位置を変える、右の休止位置へ戻すと停止）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div>
         </div>
       </div>
 
@@ -386,7 +396,7 @@
                   <path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none" />
                   <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
                 </svg>
-                <span id="deviceName">デバイス</span>
+                <span id="deviceName">デバイスを選ぶ</span>
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
               </button>
               <div id="deviceMenu" style="display:none"></div>
@@ -576,7 +586,7 @@ var override = null; // {playing, at}
 var frozenMs = null;
 var anchor = { progress: 0, at: Date.now() };
 var devices = [];
-var sessionDeviceId = null;
+var sessionDeviceId = Store.get("device-id") || null;
 var listContext = Store.json("list-context"); // {uri, name} uri may be "liked"
 var pending = Store.json("pending"); // {id, label, intent}
 if (pending && Date.now() - pending.id > 15 * 60 * 1000) { pending = null; Store.setJson("pending", null); }
@@ -600,12 +610,39 @@ var lastTrackUri = null;
 var endTimers = [];
 var pollTimer = 0;
 var noticeTimer = 0;
+var lastAttemptAt = 0;
+var detailFilter = "";
+var detailLoadingAll = false;
+/* 前回止めた曲を復元する。時間が経ってSpotify側のセッションが切れても、
+   曲と止めた位置が残っていれば針を落とし直して途中から再開できる。 */
+(function restoreSnapshot() {
+  var snap = Store.json("last-playback");
+  if (snap && snap.track && snap.track.uri) {
+    playback = {
+      playing: false, progressMs: snap.progressMs || 0, shuffle: !!snap.shuffle,
+      contextUri: snap.contextUri || null, deviceName: snap.deviceName || null, track: snap.track
+    };
+    frozenMs = playback.progressMs;
+    anchor = { progress: playback.progressMs, at: Date.now() };
+  }
+})();
 
 function effectivePlaying() { return override ? override.playing : !!(playback && playback.playing); }
 function listContextUri() {
   if (listContext && listContext.uri) return listContext.uri;
   if (playback && playback.contextUri && /^spotify:(playlist|album):/.test(playback.contextUri)) return playback.contextUri;
   return null;
+}
+function saveSnapshot() {
+  if (!playback || !playback.track) return;
+  Store.setJson("last-playback", {
+    track: playback.track,
+    progressMs: Math.round(frozenMs !== null && !effectivePlaying() ? frozenMs : getProgress()),
+    contextUri: listContextUri(),
+    deviceName: playback.deviceName || null,
+    shuffle: !!playback.shuffle,
+    at: Date.now()
+  });
 }
 
 /* ---------------- auth (PKCE) ---------------- */
@@ -761,6 +798,9 @@ function applyBg() {
     "linear-gradient(180deg, " + shade(rgb, 1.3) + " 0%, " + shade(rgb, 1.04) + " 34%, " + shade(rgb, 0.52) + " 74%, " + shade(rgb, 0.25) + " 100%)"
   ].join(",");
   $("label").style.background = shade(rgb, 0.92);
+  document.body.style.background = shade(rgb, 0.25);
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute("content", shade(rgb, 0.25));
 }
 function extractColor(url) {
   return new Promise(function (resolve) {
@@ -809,7 +849,9 @@ function currentFraction() {
 }
 function needlePoint() {
   if (dragPos) return dragPos;
-  return effectivePlaying() ? groovePoint(currentFraction()) : REST;
+  // 曲がある間は、止めていても針は溝の上（止めた位置）に固定する
+  if (playback && playback.track) return groovePoint(currentFraction());
+  return REST;
 }
 function renderArm(animate) {
   var needle = needlePoint();
@@ -865,8 +907,9 @@ function renderPlayer() {
   var devName = (playback && playback.deviceName) || null;
   var sessionDev = devices.filter(function (d) { return d.id === sessionDeviceId; })[0];
   if (sessionDev) devName = sessionDev.name;
-  $("deviceWrap").style.display = devName || devices.length ? "block" : "none";
-  if (devName) $("deviceName").textContent = devName;
+  // デバイスが今見えていなくても、選択メニューは常に出す
+  $("deviceWrap").style.display = tokens ? "block" : "none";
+  $("deviceName").textContent = devName || "デバイスを選ぶ";
 
   renderDiscAndArm();
   renderGuide();
@@ -900,25 +943,43 @@ function scheduleEndSync() {
 function pollPlayer() {
   if (!tokens) return Promise.resolve();
   return api("/me/player").then(function (res) {
-    if (res.status === 204 || !res.json) {
-      playback = null;
-    } else if (isOk(res)) {
+    var noData = res.status === 204 || (isOk(res) && res.json && !res.json.item)
+      || (!isOk(res) && res.status !== 401);
+    if (noData) {
+      // 再生状態が取れない／セッションが切れただけでは、止めた曲を消さない。
+      // 「針を落とそう」の初期状態に戻すと途中から再開できなくなるため。
+      if (playback && playback.track) {
+        var p = getProgress();
+        playback.progressMs = p;
+        if (!(override && override.playing)) {
+          playback.playing = false;
+          frozenMs = p;
+          anchor = { progress: p, at: Date.now() };
+        }
+        saveSnapshot();
+      }
+      renderPlayer();
+      return;
+    }
+    if (isOk(res) && res.json) {
       var j = res.json, item = j.item;
+      var track = item && item.type === "track" ? {
+        uri: item.uri, name: item.name,
+        artists: (item.artists || []).map(function (a) { return a.name; }),
+        img: item.album && item.album.images && item.album.images[0] ? item.album.images[0].url : null,
+        duration: item.duration_ms || 0, explicit: !!item.explicit
+      } : (playback && playback.track ? playback.track : null);
       playback = {
         playing: !!j.is_playing,
         progressMs: j.progress_ms || 0,
         shuffle: !!j.shuffle_state,
-        contextUri: j.context ? j.context.uri : null,
-        deviceName: j.device ? j.device.name : null,
-        track: item && item.type === "track" ? {
-          uri: item.uri, name: item.name,
-          artists: (item.artists || []).map(function (a) { return a.name; }),
-          img: item.album && item.album.images && item.album.images[0] ? item.album.images[0].url : null,
-          duration: item.duration_ms || 0, explicit: !!item.explicit
-        } : null
+        contextUri: j.context ? j.context.uri : (playback ? playback.contextUri : null),
+        deviceName: j.device ? j.device.name : (playback ? playback.deviceName : null),
+        track: track
       };
       if (!(override && !override.playing)) anchor = { progress: playback.progressMs, at: Date.now() };
-      // adopt a real list context started elsewhere (e.g. Spotify app)
+      if (playback.playing && !(override && !override.playing)) frozenMs = null;
+      if (!playback.playing && !(override && override.playing)) frozenMs = playback.progressMs;
       if (playback.contextUri && /^spotify:(playlist|album):/.test(playback.contextUri)) {
         if (!listContext || listContext.uri !== playback.contextUri) {
           listContext = { uri: playback.contextUri, name: contextNames[playback.contextUri] || null };
@@ -932,6 +993,7 @@ function pollPlayer() {
         setJacket(playback.track ? playback.track.img : null);
       }
       if (override && playback.playing === override.playing) override = null;
+      saveSnapshot();
       scheduleEndSync();
     }
     renderPlayer();
@@ -960,7 +1022,7 @@ function fetchContextName(uri) {
 function fetchDevices() {
   return api("/me/player/devices").then(function (res) {
     if (isOk(res) && res.json && res.json.devices) {
-      devices = res.json.devices.filter(function (d) { return !d.is_restricted; });
+      devices = res.json.devices; // 制限付きも含め全部出す（iPhoneが消えないように）
       if (devices.length) deviceCheckMiss = false;
     }
     return devices;
@@ -1058,6 +1120,10 @@ function requestPlay(intent, label) {
 }
 function executeIntent(entry) {
   attemptedIntentId = entry.id;
+  lastAttemptAt = Date.now();
+  if (entry.intent.positionMs != null && playback && playback.track) {
+    playback.progressMs = entry.intent.positionMs;
+  }
   override = { playing: true, at: Date.now() };
   setTimeout(function () { if (override && Date.now() - override.at >= 19900) { override = null; renderPlayer(); } }, 20000);
   anchor = { progress: entry.intent.positionMs || 0, at: Date.now() };
@@ -1093,17 +1159,23 @@ function pauseNow() {
   setPending(null);
   override = { playing: false, at: Date.now() };
   frozenMs = getProgress();
+  anchor = { progress: frozenMs, at: Date.now() };
+  if (playback) { playback.playing = false; playback.progressMs = frozenMs; }
+  saveSnapshot();
   renderPlayer();
   api("/me/player/pause", { method: "PUT" }).then(function () { setTimeout(pollPlayer, 500); });
 }
 function togglePlay() {
   if (!tokens) { showSetup(); return; }
   if (effectivePlaying()) { pauseNow(); return; }
+  if (pending) { executeIntent(pending); return; }
   if (playback && playback.track) {
+    var pos = Math.round(frozenMs !== null ? frozenMs : getProgress());
+    if (playback.track.duration && pos > playback.track.duration - 1500) pos = 0;
     requestPlay({
       kind: "resume", plain: true,
       trackUri: playback.track.uri, contextUri: listContextUri(),
-      positionMs: Math.round(frozenMs !== null ? frozenMs : getProgress())
+      positionMs: pos
     }, playback.track.name);
   } else {
     switchTab("browse");
@@ -1205,7 +1277,9 @@ function checkDevices(manual, force) {
     checkingDevice = false;
     var device = orderedDevices(list)[0] || null;
     var reachable = !!device || !!(playback && playback.track);
-    var mayRetry = !!device || ((manual || force) && Date.now() - lastForcedAttempt > 8000);
+    var mayRetry = (manual || force)
+    ? (!!device || Date.now() - lastForcedAttempt > 8000)
+    : (!!device && Date.now() - lastAttemptAt > 15000);
     if (reachable && mayRetry && pending && attemptedIntentId !== pending.id) {
       if (manual || force) lastForcedAttempt = Date.now();
       deviceCheckMiss = false;
@@ -1245,19 +1319,23 @@ function liftNeedle() {
 }
 function dropNeedle(f) {
   if (!playback || !playback.track || !playback.track.duration) return;
+  var duration = playback.track.duration;
+  var targetMs = Math.round(Math.min(0.99, f) * duration);
   if (effectivePlaying()) {
-    var positionMs = Math.round(Math.min(0.99, f) * playback.track.duration);
-    anchor = { progress: positionMs, at: Date.now() };
-    if (playback) playback.progressMs = positionMs;
+    anchor = { progress: targetMs, at: Date.now() };
+    playback.progressMs = targetMs;
     renderPlayer();
-    api("/me/player/seek?position_ms=" + positionMs, { method: "PUT" }).then(function (res) {
+    api("/me/player/seek?position_ms=" + targetMs, { method: "PUT" }).then(function (res) {
       if (!isOk(res)) {
-        requestPlay({ kind: "seekResume", trackUri: playback.track.uri, contextUri: listContextUri(), positionMs: positionMs }, playback.track.name);
+        requestPlay({ kind: "seekResume", trackUri: playback.track.uri, contextUri: listContextUri(), positionMs: targetMs }, playback.track.name);
       } else setTimeout(pollPlayer, 600);
     });
   } else {
-    // 休止位置から溝へ戻したら、止めた位置から再開（落とした半径で決めない）
-    var resumeMs = Math.round(frozenMs !== null ? frozenMs : getProgress());
+    // 止めた位置の近くに落としたらそのまま途中から、離れた溝に落としたらその位置から再開
+    var frozen = frozenMs !== null ? frozenMs : getProgress();
+    var resumeMs = Math.abs(targetMs - frozen) > Math.max(3000, duration * 0.02) ? targetMs : Math.round(frozen);
+    if (resumeMs > duration - 1500) resumeMs = 0;
+    frozenMs = resumeMs;
     requestPlay({ kind: "seekResume", plain: true, trackUri: playback.track.uri, contextUri: listContextUri(), positionMs: resumeMs }, playback.track.name);
   }
 }
@@ -1269,15 +1347,23 @@ function initGrip() {
     dragPos = stagePoint(e);
     renderArm(false);
   });
+  var latestP = null;
   grip.addEventListener("pointermove", function (e) {
     if (!dragPos) return;
-    var p = stagePoint(e);
+    latestP = stagePoint(e);
     if (!dragRaf) {
       dragRaf = requestAnimationFrame(function () {
         dragRaf = 0;
-        if (dragPos) { dragPos = p; renderArm(false); }
+        if (dragPos && latestP) { dragPos = latestP; renderArm(false); }
       });
     }
+  });
+  grip.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault(); e.stopPropagation();
+    if (!playback || !playback.track) return;
+    var f = currentFraction() + (e.key === "ArrowRight" ? 0.02 : -0.02);
+    dropNeedle(Math.max(0, Math.min(0.99, f)));
   });
   function finish(e, cancelled) {
     if (!dragPos) return;
@@ -1329,6 +1415,9 @@ function pauseOnLeave(cancelPending) {
   leavePauseSent = true;
   override = { playing: false, at: Date.now() };
   frozenMs = getProgress();
+  anchor = { progress: frozenMs, at: Date.now() };
+  if (playback) { playback.playing = false; playback.progressMs = frozenMs; }
+  saveSnapshot();
   // 閉じたら止める。非表示（アプリ切替）では止めない。
   ensureToken().then(function (ok) {
     if (!ok) return;
@@ -1422,6 +1511,11 @@ function coverFallbackHtml(uri, title) {
   return '<span class="cover-fallback" style="background:' + bg + '" aria-hidden="true">' + inner + "</span>";
 }
 function coverHtml(item) {
+  if (item.uri === "liked") {
+    return '<span class="liked-cover" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
+      + "</span>";
+  }
   return item.img
     ? '<img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async" draggable="false" />'
     : coverFallbackHtml(item.uri, item.title);
@@ -1506,7 +1600,7 @@ function loadLibrary(tab) {
 }
 // カバーが取れないプレイリストは先頭曲のジャケットで補完する
 function fillMissingCovers(items) {
-  var missing = items.filter(function (it) { return !it.img; }).slice(0, 24);
+  var missing = items.filter(function (it) { return !it.img && it.uri !== "liked"; }).slice(0, 24);
   var queue = missing.slice();
   function worker() {
     var item = queue.shift();
@@ -1646,8 +1740,24 @@ function renderDetailTracks() {
       : '<p class="empty-msg dim">この中には曲がありませんでした。</p>';
     return;
   }
-  body.innerHTML = "<ol style=\"list-style:none\">" + entry.tracks.map(trackRowHtml).join("") + "</ol>"
-    + (!entry.complete ? '<button id="moreBtn" type="button" class="more-btn glass-soft" aria-label="もっと曲を表示">もっと表示</button>' : "");
+  var terms = detailFilter.toLowerCase().split(/\s+/).filter(Boolean);
+  var shown = entry.tracks.map(function (t, i) { return { track: t, index: i }; })
+    .filter(function (x) {
+      if (!terms.length) return true;
+      var hay = (x.track.name + " " + x.track.artists).toLowerCase();
+      return terms.every(function (term) { return hay.indexOf(term) !== -1; });
+    });
+  var loadingNote = detailFilter && !entry.complete
+    ? '<p class="dim" style="padding:10px 8px;font-size:12px;font-weight:700">全曲を読み込んで探しています…（今のところ ' + shown.length + ' 件）</p>'
+    : "";
+  if (!shown.length) {
+    body.innerHTML = loadingNote
+      || '<p class="empty-msg dim">「' + esc(detailFilter) + '」に一致する曲がありませんでした。</p>';
+    return;
+  }
+  body.innerHTML = loadingNote
+    + "<ol style=\"list-style:none\">" + shown.map(function (x) { return trackRowHtml(x.track, x.index); }).join("") + "</ol>"
+    + (!entry.complete && !detailFilter ? '<button id="moreBtn" type="button" class="more-btn glass-soft" aria-label="もっと曲を表示">もっと表示</button>' : "");
   var more = $("moreBtn");
   if (more) more.addEventListener("click", function () {
     more.disabled = true; more.textContent = "読み込み中…";
@@ -1663,6 +1773,7 @@ function renderDetailTracks() {
 }
 function openDetail(item) {
   openItem = item;
+  detailFilter = "";
   if (item.uri.indexOf("spotify:album:") === 0) {
     var entry = contextCache[item.uri] || (contextCache[item.uri] = { tracks: [], nextUrl: contextFirstUrl(item.uri), complete: false, albumImg: null });
     entry.albumImg = item.img;
@@ -1676,8 +1787,22 @@ function openDetail(item) {
     + '<button id="detailBack" type="button" class="back-btn glass-soft" aria-label="一覧に戻る">'
     + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m14.5 5.5-6 6.5 6 6.5" /></svg>戻る</button></div>'
     + '<div id="detailHead" class="detail-head"></div>'
+    + '<input id="detailSearch" class="glass-soft" type="search" aria-label="この中から曲名・アーティスト名で検索" placeholder="この中から曲名・アーティストで検索" autocomplete="off" />'
     + '<div id="detailBody" class="scroll-area no-scrollbar"></div>';
   $("detailBack").addEventListener("click", closeDetail);
+  $("detailSearch").addEventListener("input", function (e) {
+    detailFilter = e.target.value.trim();
+    renderDetailTracks();
+    // 特定の曲を探せるよう、検索時は最後のページまで読み込む
+    var entry = contextCache[item.uri];
+    if (detailFilter && entry && !entry.complete && !detailLoadingAll) {
+      detailLoadingAll = true;
+      ensureContextTracks(item.uri, 0, true).then(function () {
+        detailLoadingAll = false;
+        if (openItem === item) renderDetailTracks();
+      });
+    }
+  });
   renderDetailHead();
   renderDetailTracks();
   if (!item.img) fillMissingCovers([item]);
@@ -1685,6 +1810,7 @@ function openDetail(item) {
 }
 function closeDetail() {
   openItem = null;
+  detailFilter = "";
   $("detailView").style.display = "none";
   $("browseList").style.display = "flex";
   updateCurrentHighlights();
@@ -1757,30 +1883,52 @@ function copyText(input, btn) {
 }
 
 /* ---------------- device menu ---------------- */
-function renderDeviceMenu() {
+function renderDeviceMenu(loading) {
   var menu = $("deviceMenu");
-  if (!devices.length) {
-    menu.innerHTML = '<p class="dim" style="padding:8px 12px;font-size:13px">デバイスが見つかりません</p>';
-    return;
-  }
-  menu.innerHTML = orderedDevices(devices).map(function (d) {
+  var hasPhone = devices.some(function (d) { return (d.type || "").toUpperCase() === "SMARTPHONE"; });
+  var html = "";
+  if (loading) html += '<p class="device-hint dim">デバイスを探しています…</p>';
+  if (!devices.length && !loading) html += '<p class="device-hint dim">デバイスが見つかりません</p>';
+  html += orderedDevices(devices).map(function (d) {
     var selected = d.id === sessionDeviceId || (!sessionDeviceId && playback && d.name === playback.deviceName);
-    return '<button type="button" class="device-item" data-device="' + esc(d.id) + '" aria-label="デバイス ' + esc(d.name) + '" aria-pressed="' + selected + '" style="background:' + (selected ? "rgba(255,255,255,0.14)" : "transparent") + '">'
-      + '<span class="dot' + (d.is_active ? " on" : "") + '"></span><span class="name">' + esc(d.name) + "</span>"
+    return '<button type="button" class="device-item" data-device="' + esc(d.id) + '"'
+      + (d.is_restricted ? " disabled" : "")
+      + ' aria-label="デバイス ' + esc(d.name) + '" aria-pressed="' + selected + '" style="background:' + (selected ? "rgba(255,255,255,0.14)" : "transparent") + '">'
+      + '<span class="dot' + (d.is_active ? " on" : "") + '"></span><span class="name">' + esc(d.name)
+      + (d.is_restricted ? ' <span class="dim" style="font-size:11px">操作不可</span>' : "") + "</span>"
       + (selected ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 8" /></svg>' : "")
       + "</button>";
   }).join("");
+  if (!hasPhone) {
+    html += '<p class="device-hint dim">iPhoneが出てこないときは、Spotifyアプリで一度再生して止めると、ここに出てきます。</p>';
+  }
+  html += '<button type="button" class="device-refresh" data-device-refresh>デバイスを再取得</button>';
+  menu.innerHTML = html;
+  var refresh = menu.querySelector("[data-device-refresh]");
+  if (refresh) refresh.addEventListener("click", function (e) {
+    e.stopPropagation();
+    renderDeviceMenu(true);
+    fetchDevices().then(function () { renderDeviceMenu(false); renderPlayer(); });
+  });
   menu.querySelectorAll("[data-device]").forEach(function (el) {
     el.addEventListener("click", function () {
       var id = el.getAttribute("data-device");
+      var dev = devices.filter(function (d) { return d.id === id; })[0];
       sessionDeviceId = id;
+      Store.set("device-id", id);
+      if (playback) playback.deviceName = dev ? dev.name : playback.deviceName;
       toggleDeviceMenu(false);
       if (pending) {
-        var entry = pending;
-        executeIntent(entry);
+        executeIntent(pending);
       } else if (playback && playback.track) {
         api("/me/player", { method: "PUT", body: { device_ids: [id], play: effectivePlaying() } })
-          .then(function () { setTimeout(pollPlayer, 700); });
+          .then(function (res) {
+            if (!isOk(res)) showNotice("デバイスを切り替えられませんでした");
+            setTimeout(pollPlayer, 700);
+          });
+        saveSnapshot();
+      } else {
+        showNotice("次に選んだ曲は「" + (dev ? dev.name : "このデバイス") + "」で再生します");
       }
       renderPlayer();
     });
@@ -1791,12 +1939,19 @@ function toggleDeviceMenu(open) {
   var willOpen = open !== undefined ? open : menu.style.display === "none";
   menu.style.display = willOpen ? "block" : "none";
   $("deviceBtn").setAttribute("aria-expanded", String(willOpen));
-  if (willOpen) { renderDeviceMenu(); fetchDevices().then(renderDeviceMenu); }
+  if (willOpen) {
+    renderDeviceMenu(true);
+    fetchDevices().then(function () {
+      if ($("deviceMenu").style.display !== "none") renderDeviceMenu(false);
+      renderPlayer();
+    });
+  }
 }
 
 /* ---------------- init ---------------- */
 function init() {
   applyBg();
+  if (playback && playback.track) setJacket(playback.track.img);
   initGrip();
   initKeyboard();
   initVisibility();
@@ -1870,8 +2025,9 @@ function init() {
     if (id) startLogin(id);
   });
   $("logoutBtn").addEventListener("click", function () {
-    tokens = null; me = null; playback = null;
+    tokens = null; me = null; playback = null; frozenMs = null; lastTrackUri = null;
     Store.setJson("tokens", null);
+    Store.setJson("last-playback", null);
     setPending(null);
     $("settingsSheet").classList.remove("open");
     setJacket(null);
@@ -1884,6 +2040,7 @@ function init() {
     if (tokens) {
       hideSetup();
       fetchMe();
+      fetchDevices().then(renderPlayer);
       pollPlayer().then(schedulePoll);
       if (pending) checkDevices(false, true);
     } else {
