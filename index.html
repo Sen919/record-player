@@ -15,61 +15,36 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    /* 背景グラデーションはJS(applyBg)がここへ入れる。#appではなく
-       画面全体を覆う固定レイヤー(body::before)に敷くことで、
-       iOSホーム画面アプリで下端のセーフエリア分だけ#appが短くなっても
-       素の背景色が帯として覗かない */
-    --bg-gradient: linear-gradient(180deg, #d97706 0%, #f59e0b 34%, #7c4a03 74%, #3d2502 100%);
+    /* 背景グラデーションはJS(applyBg)がここへ入れる。画面全体を覆う
+       固定レイヤー(body::before)に敷く。下端は--bg-baseの単色で平らに
+       終わるよう作ってある(applyBg参照) */
+    --bg-gradient: linear-gradient(180deg, rgba(61,37,2,0) 79%, #3d2502 90%, #3d2502 100%), linear-gradient(180deg, #d97706 0%, #f59e0b 34%, #7c4a03 74%, #3d2502 100%);
     --bg-base: #3d2502;
   }
   html, body { height: 100%; }
   /* iOSホーム画面アプリ(black-translucent + viewport-fit=cover)では
-     レイアウトビューポートの高さが「画面高 − 上部セーフエリア」になり、
-     100lvhやposition:fixed;inset:0が物理的な下端まで届かず、
-     下に上部セーフエリア分(約47pt)の帯が残る。実測でも帯は約46ptだった。
-     対策として背景は上部セーフエリア分だけ余分に伸ばし、
-     htmlのキャンバス背景にも同じグラデーションを敷いて二重に覆う。
-     帯の色はグラデーション下端色(--bg-base)だが、放射グラデーションの
-     明るさが乗る分だけ実際のグラデーション下部より濃く見えるため、
-     色を合わせるだけでは消えず、覆い切ることが必要 */
-  html {
-    background-color: var(--bg-base);
-    background-image: var(--bg-gradient);
-    background-repeat: no-repeat;
-    background-size: 100% calc(100vh + env(safe-area-inset-top, 0px));
-    background-size: 100% calc(100lvh + env(safe-area-inset-top, 0px));
-  }
+     DOMの描画領域が画面下端より上部セーフエリア分(約47pt)手前で終わり、
+     その下はhtml/bodyの背景色の単色帯になる(実機で境界は画面下端から
+     47pt、帯の色は--bg-baseそのものだった)。
+     #appや背景レイヤーを伸ばしても帯の領域には描画されず、中身が下へ
+     ずれてタブバーが画面外へ消えるだけだったので、レイアウトは一切
+     伸ばさない。代わりにグラデーション下端を帯の色(--bg-base)と完全に
+     一致させて継ぎ目を見えなくする。theme-colorもapplyBgで同じ色にする */
+  html { background: var(--bg-base); }
   body {
     font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     -webkit-tap-highlight-color: transparent;
     color: #fff; overflow: hidden; background: var(--bg-base); overscroll-behavior: none;
   }
   body::before {
-    content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 0; pointer-events: none;
-    height: calc(100vh + env(safe-area-inset-top, 0px) + 2px);
-    height: calc(100lvh + env(safe-area-inset-top, 0px) + 2px);
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
     background: var(--bg-gradient);
   }
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; min-height: 2rem; }
   input { font: inherit; }
   img { -webkit-user-drag: none; user-select: none; }
+  /* #appはビューポートちょうど。高さを足すとタブバーが画面外へ出る */
   #app { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: hidden; }
-  /* ホーム画面アプリでは画面最下部(ホームインジケータの裏)まで伸ばす。
-     ビューポートが上部セーフエリア分だけ短いので、その分を足す。
-     これがないと下に余白の帯が出て、タブバーもその分浮く。
-     display-modeが効かないiOS向けにJSが付ける.standaloneでも同じにする */
-  @media (display-mode: standalone), (display-mode: fullscreen) {
-    #app, .sheet-backdrop {
-      height: calc(100vh + env(safe-area-inset-top, 0px));
-      height: calc(100lvh + env(safe-area-inset-top, 0px));
-      bottom: auto;
-    }
-  }
-  html.standalone #app, html.standalone .sheet-backdrop {
-    height: calc(100vh + env(safe-area-inset-top, 0px));
-    height: calc(100lvh + env(safe-area-inset-top, 0px));
-    bottom: auto;
-  }
   #main { position: relative; flex: 1; min-height: 0; }
   .glass-soft {
     background: rgba(14,14,18,0.30); border: 1px solid rgba(255,255,255,0.26);
@@ -578,12 +553,6 @@
 
 <script>
 "use strict";
-/* iOSホーム画面アプリ判定。display-mode:standaloneが効かない環境でも
-   下端まで伸ばすCSS(html.standalone)を確実に当てる */
-if (navigator.standalone === true ||
-    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)) {
-  document.documentElement.classList.add("standalone");
-}
 /* ============================================================
    レコードプレーヤー個人用 — Spotify Web API 直接連携 (PKCE)
    キューには一切触らない。曲が変わるのはユーザーの操作か、
@@ -861,19 +830,26 @@ function rawBg() {
 }
 function applyBg() {
   var rgb = rawBg(), r = rgb[0], g = rgb[1], b = rgb[2];
+  var base = shade(rgb, 0.25);
+  var baseR = Math.round(r * 0.25), baseG = Math.round(g * 0.25), baseB = Math.round(b * 0.25);
   var gradient = [
+    // 下端フェード: 90%以降は--bg-baseの単色で平らに終わる。
+    // iOSホーム画面アプリで描画領域の下に出る単色帯(html/body背景)と
+    // 同じ色なので、境界の継ぎ目が見えない。放射グラデーションの
+    // 明るさもこの層で下端までに消える
+    "linear-gradient(180deg, rgba(" + baseR + "," + baseG + "," + baseB + ",0) 79%, " + base + " 90%, " + base + " 100%)",
     "radial-gradient(120% 70% at 18% -8%, rgba(255,255,255,0.34), rgba(255,255,255,0) 55%)",
     "radial-gradient(110% 80% at 92% 108%, rgba(" + r + "," + g + "," + b + ",0.38), rgba(" + r + "," + g + "," + b + ",0) 60%)",
-    "linear-gradient(180deg, " + shade(rgb, 1.3) + " 0%, " + shade(rgb, 1.04) + " 34%, " + shade(rgb, 0.52) + " 74%, " + shade(rgb, 0.25) + " 100%)"
+    "linear-gradient(180deg, " + shade(rgb, 1.3) + " 0%, " + shade(rgb, 1.04) + " 34%, " + shade(rgb, 0.52) + " 74%, " + base + " 100%)"
   ].join(",");
   // グラデーションは画面全体の固定レイヤー(body::before)へ。
-  // #appやbodyへ直接敷くと、セーフエリア分だけ短い領域の外に
-  // 単色の帯が出て区切りに見える
+  // html/bodyの背景色とtheme-colorはグラデーション下端色(base)に
+  // 完全に一致させる
   document.documentElement.style.setProperty("--bg-gradient", gradient);
-  document.documentElement.style.setProperty("--bg-base", shade(rgb, 0.25));
+  document.documentElement.style.setProperty("--bg-base", base);
   $("label").style.background = shade(rgb, 0.92);
   var themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) themeMeta.setAttribute("content", shade(rgb, 0.25));
+  if (themeMeta) themeMeta.setAttribute("content", base);
 }
 function explicitBadgeHtml() {
   return '<span class="explicit-badge" title="Explicit" aria-label="Explicit">E</span>';
