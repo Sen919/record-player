@@ -14,16 +14,36 @@
 <title>レコードプレーヤー</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    /* 背景グラデーションはJS(applyBg)がここへ入れる。#appではなく
+       画面全体を覆う固定レイヤー(body::before)に敷くことで、
+       iOSホーム画面アプリで下端のセーフエリア分だけ#appが短くなっても
+       素の背景色が帯として覗かない */
+    --bg-gradient: linear-gradient(180deg, #d97706 0%, #f59e0b 34%, #7c4a03 74%, #3d2502 100%);
+    --bg-base: #3d2502;
+  }
   html, body { height: 100%; }
+  html { background: var(--bg-base); }
   body {
     font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     -webkit-tap-highlight-color: transparent;
-    color: #fff; overflow: hidden; background: #111; overscroll-behavior: none;
+    color: #fff; overflow: hidden; background: var(--bg-base); overscroll-behavior: none;
+  }
+  body::before {
+    content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 0; pointer-events: none;
+    height: 100vh; height: 100lvh;
+    background: var(--bg-gradient);
   }
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; min-height: 2rem; }
   input { font: inherit; }
   img { -webkit-user-drag: none; user-select: none; }
-  #app { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #app { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: hidden; }
+  /* ホーム画面アプリでは画面最下部(ホームインジケータの裏)まで伸ばす。
+     これがないと下に余白の帯が出て、タブバーもその分浮く */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    #app { height: 100vh; height: 100lvh; bottom: auto; }
+    .sheet-backdrop { height: 100vh; height: 100lvh; bottom: auto; }
+  }
   #main { position: relative; flex: 1; min-height: 0; }
   .glass-soft {
     background: rgba(14,14,18,0.30); border: 1px solid rgba(255,255,255,0.26);
@@ -31,6 +51,15 @@
   }
   .shadow-text { text-shadow: 0 1px 14px rgba(0,0,0,0.38); }
   .dim { color: rgba(255,255,255,0.76); }
+  /* explicit表示は曲名に括弧で付けず、小さなバッジとして添える */
+  .explicit-badge {
+    display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+    margin-left: 0.45em; padding: 0.12em 0.42em; border-radius: 0.32em;
+    background: rgba(255,255,255,0.24); color: rgba(255,255,255,0.88);
+    font-size: 0.42em; font-weight: 800; line-height: 1.5; letter-spacing: 0.04em;
+    position: relative; top: -0.08em; flex-shrink: 0;
+  }
+  .tile .explicit-badge, .track-row .explicit-badge { font-size: 9px; margin-left: 5px; padding: 1px 4px; border-radius: 4px; top: -1px; }
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -610,7 +639,15 @@ var noticeTimer = 0;
 var lastAttemptAt = 0;
 var detailFilter = "";
 var detailStack = [];
-var artistCache = {}; // artist uri -> {top:[], albums:[], loaded}
+var artistCache = {}; // artist uri -> {top:[], albums:[], liked:[], loaded, likedLoaded}
+var neighborList = Store.json("neighbor-list"); // {name, contextUri, tracks:[{uri,name}]} 最後に選んだリストの並び
+function setNeighborList(name, tracks, contextUri) {
+  neighborList = tracks && tracks.length ? {
+    name: name || null, contextUri: contextUri || null,
+    tracks: tracks.slice(0, 300).map(function (t) { return { uri: t.uri, name: t.name }; })
+  } : null;
+  Store.setJson("neighbor-list", neighborList);
+}
 var detailLoadingAll = false;
 /* 前回止めた曲を復元する。時間が経ってSpotify側のセッションが切れても、
    曲と止めた位置が残っていれば針を落とし直して途中から再開できる。 */
@@ -791,15 +828,22 @@ function rawBg() {
 }
 function applyBg() {
   var rgb = rawBg(), r = rgb[0], g = rgb[1], b = rgb[2];
-  $("app").style.background = [
+  var gradient = [
     "radial-gradient(120% 70% at 18% -8%, rgba(255,255,255,0.34), rgba(255,255,255,0) 55%)",
     "radial-gradient(110% 80% at 92% 108%, rgba(" + r + "," + g + "," + b + ",0.38), rgba(" + r + "," + g + "," + b + ",0) 60%)",
     "linear-gradient(180deg, " + shade(rgb, 1.3) + " 0%, " + shade(rgb, 1.04) + " 34%, " + shade(rgb, 0.52) + " 74%, " + shade(rgb, 0.25) + " 100%)"
   ].join(",");
+  // グラデーションは画面全体の固定レイヤー(body::before)へ。
+  // #appやbodyへ直接敷くと、セーフエリア分だけ短い領域の外に
+  // 単色の帯が出て区切りに見える
+  document.documentElement.style.setProperty("--bg-gradient", gradient);
+  document.documentElement.style.setProperty("--bg-base", shade(rgb, 0.25));
   $("label").style.background = shade(rgb, 0.92);
-  document.body.style.background = shade(rgb, 0.25);
   var themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", shade(rgb, 0.25));
+}
+function explicitBadgeHtml() {
+  return '<span class="explicit-badge" title="Explicit" aria-label="Explicit">E</span>';
 }
 function extractColor(url) {
   return new Promise(function (resolve) {
@@ -907,9 +951,8 @@ function renderPlayer() {
   $("contextName").textContent = ctxName || "レコードプレーヤー";
 
   if (playback && playback.track) {
-    var titleText = playback.track.name + (playback.track.explicit ? "  [E]" : "");
-    $("trackTitle").textContent = titleText;
-    $("trackTitle").style.fontSize = titleText.length > 64 ? "17px" : titleText.length > 36 ? "20px" : "";
+    $("trackTitle").innerHTML = esc(playback.track.name) + (playback.track.explicit ? explicitBadgeHtml() : "");
+    $("trackTitle").style.fontSize = playback.track.name.length > 64 ? "17px" : playback.track.name.length > 36 ? "20px" : "";
     $("trackArtist").textContent = playback.track.artists.join(", ");
   } else if (tokens) {
     $("trackTitle").style.fontSize = "";
@@ -1203,11 +1246,13 @@ function togglePlay() {
 function playContext(uri, label) {
   if (uri === "liked") {
     ensureContextTracks("liked", 100).then(function (tracks) {
+      setNeighborList("Liked Songs", tracks, "liked");
       listContext = { uri: "liked", name: "Liked Songs" }; Store.setJson("list-context", listContext);
       requestPlay({ kind: "uris", uris: tracks.slice(0, 100).map(function (t) { return t.uri; }) }, label || "Liked Songs");
     });
     return;
   }
+  setNeighborList(label, contextCache[uri] ? contextCache[uri].tracks : null, uri);
   listContext = { uri: uri, name: label || null }; Store.setJson("list-context", listContext);
   if (label) contextNames[uri] = label;
   requestPlay({ kind: "context", uri: uri }, label);
@@ -1218,30 +1263,94 @@ function playTrackInContext(contextUri, trackUri, label, contextName) {
   if (contextName && contextUri !== "liked") contextNames[contextUri] = contextName;
   if (contextUri === "liked") {
     ensureContextTracks("liked", 0).then(function (tracks) {
+      setNeighborList("Liked Songs", tracks, "liked");
       var idx = tracks.findIndex(function (t) { return t.uri === trackUri; });
       var uris = idx >= 0 ? tracks.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [trackUri];
       requestPlay({ kind: "trackInContext", contextUri: "liked", trackUri: trackUri, uris: uris }, label);
     });
     return;
   }
+  setNeighborList(contextName, contextCache[contextUri] ? contextCache[contextUri].tracks : null, contextUri);
   requestPlay({ kind: "trackInContext", contextUri: contextUri, trackUri: trackUri }, label);
 }
 function playSingleTrack(trackUri, label) {
+  setNeighborList(null, null, null);
   listContext = null; Store.setJson("list-context", null);
   requestPlay({ kind: "uris", uris: [trackUri] }, label);
+}
+function skipErrorText(res, dir) {
+  var head = (dir < 0 ? "前の曲" : "次の曲") + "へ送れませんでした（" + apiErrorText(res) + "）";
+  if (res && res.status === 403) {
+    head += "。キューに" + (dir < 0 ? "前の" : "次の") + "曲がないか、Spotify側で制限されています";
+  } else if (res && res.status === 404) {
+    head += "。再生先デバイスが見つかりません。Spotifyアプリで再生中か確認してください";
+  } else if (res && res.status === 429) {
+    head += "。操作が多すぎます。少し待ってから試してください";
+  }
+  return head;
 }
 function skipNeighbor(dir) {
   if (!tokens) { showSetup(); return; }
   if (!playback || !playback.track) { switchTab("browse"); return; }
   var currentUri = playback.track.uri;
   var ctx = listContextUri();
-  function viaSpotify() {
-    api(dir > 0 ? "/me/player/next" : "/me/player/previous", { method: "POST" }).then(function (res) {
-      if (isOk(res)) { override = { playing: true, at: Date.now() }; frozenMs = null; renderPlayer(); setTimeout(pollPlayer, 700); }
-      else showNotice("曲を送れませんでした");
+  // Spotifyのprevious/next APIへ。まずアクティブなデバイス宛て(device_idなし)、
+  // ダメなら再生中と分かるデバイス宛てにだけ再試行する。
+  // 無関係なデバイス(スマホ等)を勝手に送らないよう、候補は絞る。
+  function viaSpotify(onFail) {
+    var path = dir > 0 ? "/me/player/next" : "/me/player/previous";
+    function done() {
+      override = { playing: true, at: Date.now() }; frozenMs = null;
+      renderPlayer();
+      setTimeout(pollPlayer, 600);
+      setTimeout(pollPlayer, 1600);
+    }
+    api(path, { method: "POST" }).then(function (res) {
+      if (isOk(res)) { done(); return; }
+      fetchDevices().then(function (list) {
+        var candidates = list.filter(function (d) {
+          return d.is_active || (playback && playback.deviceName && d.name === playback.deviceName);
+        });
+        var chain = Promise.resolve(res);
+        candidates.forEach(function (d) {
+          chain = chain.then(function (last) {
+            if (isOk(last)) return last;
+            return api(path + "?device_id=" + encodeURIComponent(d.id), { method: "POST" });
+          });
+        });
+        return chain;
+      }).then(function (last) {
+        if (isOk(last)) done();
+        else if (onFail) onFail(last);
+        else showNotice(skipErrorText(last, dir));
+      });
     });
   }
-  if (!ctx) { viaSpotify(); return; }
+  // 1) 最後に選んだリストの並びが分かれば、そこから隣の曲を直接再生する。
+  //    キューが選んだ曲から始まっていてSpotify側に「前の曲」が無くても戻れる。
+  if (neighborList && neighborList.tracks && neighborList.tracks.length
+      && !(dir > 0 && playback.shuffle)) {
+    var nIdx = neighborList.tracks.findIndex(function (t) { return t.uri === currentUri; });
+    var neighbor = nIdx >= 0 ? neighborList.tracks[nIdx + dir] : null;
+    if (neighbor) {
+      if (neighborList.contextUri) {
+        listContext = { uri: neighborList.contextUri, name: neighborList.name };
+        Store.setJson("list-context", listContext);
+        if (neighborList.name) contextNames[neighborList.contextUri] = neighborList.name;
+      }
+      requestPlay({
+        kind: "uris",
+        uris: neighborList.tracks.slice(nIdx + dir, nIdx + dir + 100).map(function (t) { return t.uri; })
+      }, neighbor.name);
+      return;
+    }
+    // リストの端なら文脈/API側へ落とす(端の外に続きがあるかもしれない)
+  }
+  // 2) プレイリスト/アルバム/Liked Songsの文脈があれば全曲から隣を探す
+  if (!ctx || (ctx !== "liked" && !/^spotify:(playlist|album):/.test(ctx))) {
+    viaSpotify(null);
+    return;
+  }
   ensureContextTracks(ctx, 0, true).then(function (tracks) {
     if (dir > 0 && playback && playback.shuffle && tracks.length > 1) {
       // シャッフルONのNEXTは文脈（アルバム／プレイリスト）の中から
@@ -1254,15 +1363,19 @@ function skipNeighbor(dir) {
       }
     }
     var idx = tracks.findIndex(function (t) { return t.uri === currentUri; });
-    if (idx === -1) { viaSpotify(); return; }
+    if (idx === -1) { viaSpotify(null); return; }
     var next = tracks[idx + dir];
     if (!next) {
-      if (dir < 0) {
-        // 先頭でPREVは頭出し
-        requestPlay({ kind: "seekResume", trackUri: currentUri, contextUri: ctx, positionMs: 0 }, playback.track.name);
-      } else {
-        showNotice("最後の曲です");
-      }
+      // リストの端。Spotifyのキューに続き/前があるかもしれないのでまずAPIを試し、
+      // ダメなら理由を出して、先頭のPREVだけ頭出しに落とす
+      viaSpotify(function (res) {
+        if (dir < 0) {
+          showNotice("リストの先頭です。頭出ししました（" + apiErrorText(res) + "）");
+          requestPlay({ kind: "seekResume", trackUri: currentUri, contextUri: ctx, positionMs: 0 }, playback.track.name);
+        } else {
+          showNotice("最後の曲です（" + apiErrorText(res) + "）");
+        }
+      });
       return;
     }
     playTrackInContext(ctx, next.uri, next.name, listContext ? listContext.name : null);
@@ -1476,6 +1589,9 @@ function trackFromApi(t, fallbackImg) {
   return {
     uri: t.uri, name: t.name,
     artists: (t.artists || []).map(function (a) { return a.name; }).join(", "),
+    artistIds: (t.artists || []).map(function (a) {
+      return a.id || (a.uri ? a.uri.split(":")[2] : null);
+    }).filter(Boolean),
     img: t.album && t.album.images && t.album.images[0] ? t.album.images[0].url : (fallbackImg || null),
     duration: t.duration_ms || 0, explicit: !!t.explicit
   };
@@ -1486,7 +1602,7 @@ function contextFirstUrl(uri) {
   if (!m) return null;
   if (m[1] === "playlist") {
     return "/playlists/" + m[2] + "/tracks?limit=100&fields="
-      + encodeURIComponent("items(track(uri,name,type,duration_ms,explicit,artists(name),album(images))),next,total");
+      + encodeURIComponent("items(track(uri,name,type,duration_ms,explicit,artists(id,name,uri),album(images))),next,total");
   }
   return "/albums/" + m[2] + "/tracks?limit=50";
 }
@@ -1554,7 +1670,7 @@ function tileHtml(item) {
       : isArtist ? item.title + "のアーティストページを見る" : item.title + "の中の曲を見る") + '">'
     + '<span class="cover">' + coverHtml(item)
     + (current ? '<span class="badge">再生中</span>' : "") + "</span>"
-    + '<span class="t-title shadow-text">' + esc(item.title) + (item.explicit ? " [E]" : "") + "</span>"
+    + '<span class="t-title shadow-text">' + esc(item.title) + (item.explicit ? explicitBadgeHtml() : "") + "</span>"
     + '<span class="t-sub dim shadow-text">' + esc(item.subtitle || "") + (item.duration ? " ・ " + fmt(item.duration) : "") + "</span>"
     + "</button>";
 }
@@ -1761,17 +1877,19 @@ function renderDetailHead() {
     + '<svg width="18" height="18" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button>';
   $("playAllBtn").addEventListener("click", function () { playContext(openItem.uri, openItem.title); });
 }
-function trackRowHtml(track, index) {
+function trackRowHtml(track, index, source) {
   var current = playback && playback.track && track.uri === playback.track.uri;
   var idx = current
     ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" style="display:block;margin:0 auto" aria-hidden="true"><rect x="4" y="10" width="3.4" height="9" rx="1" /><rect x="10.3" y="5" width="3.4" height="14" rx="1" /><rect x="16.6" y="13" width="3.4" height="6" rx="1" /></svg>'
     : String(index + 1);
   return '<li style="content-visibility:auto;contain-intrinsic-size:auto 60px">'
-    + '<button type="button" class="track-row' + (current ? " current" : "") + '" data-track-row="' + esc(track.uri) + '" aria-label="' + esc(track.name + "を再生") + '">'
+    + '<button type="button" class="track-row' + (current ? " current" : "") + '" data-track-row="' + esc(track.uri) + '"'
+    + (source ? ' data-track-source="' + esc(source) + '"' : "")
+    + ' aria-label="' + esc(track.name + "を再生") + '">'
     + '<span class="idx dim shadow-text" aria-hidden="true">' + idx + "</span>"
     + '<span class="row-cover">' + coverHtml({ uri: track.uri, title: track.name, img: track.img }) + "</span>"
     + '<span class="meta shadow-text"><span class="r-title">' + esc(track.name)
-    + (track.explicit ? ' <span style="font-size:10px;font-weight:800">[E]</span>' : "")
+    + (track.explicit ? explicitBadgeHtml() : "")
     + '</span><span class="r-sub dim">' + esc(track.artists) + "</span></span>"
     + (track.duration ? '<span class="dur dim shadow-text">' + fmt(track.duration) + "</span>" : "")
     + "</button></li>";
@@ -1840,6 +1958,7 @@ function loadArtistData(item) {
   if (entry && (entry.loaded || entry.loading)) return;
   entry = artistCache[item.uri] = {
     top: null, albums: null, loaded: false, loading: true,
+    liked: null, likedLoaded: false, likedError: "",
     topLabel: "人気曲", topNote: "", topError: "", albumsError: ""
   };
   var id = item.uri.split(":")[2];
@@ -1857,6 +1976,28 @@ function loadArtistData(item) {
     });
     return out;
   }
+  // お気に入り(Liked Songs)の中からこのアーティストの曲だけを抜く。
+  // 全件を読み切ってから絞るので、件数が多いと少し時間がかかる。
+  // 人気曲・アルバムの表示は待たせず、取れたらセクションだけ差し替える。
+  // 読み込んだLiked SongsはcontextCacheに残るので、2人目以降は即出る。
+  ensureContextTracks("liked", 0, true).then(function (tracks) {
+    var likedEntry = contextCache["liked"];
+    entry.liked = tracks.filter(function (t) {
+      if (t.artistIds && t.artistIds.length) return t.artistIds.indexOf(id) !== -1;
+      // artistIdsが無い古い形の曲は名前で照合する
+      return (t.artists || "").split(", ").indexOf(item.title) !== -1;
+    });
+    if (likedEntry && likedEntry.failed && !tracks.length) {
+      entry.likedError = "お気に入りを取得できませんでした";
+    }
+    entry.likedLoaded = true;
+    if (openItem === item) renderDetailTracks();
+  }).catch(function () {
+    entry.liked = [];
+    entry.likedError = "お気に入りを取得できませんでした";
+    entry.likedLoaded = true;
+    if (openItem === item) renderDetailTracks();
+  });
   // 人気曲: top-tracks は Personal ティアで廃止され 403 になるため、
   // 失敗したら検索API（artist名で track 検索）にフォールバックする
   var topP = api("/artists/" + id + "/top-tracks?market=JP").then(function (res) {
@@ -1967,6 +2108,28 @@ function renderArtistBody() {
   var body = $("detailBody");
   if (!body || !openItem) return;
   var entry = artistCache[openItem.uri];
+  var noteStyle = 'style="font-size:12px;font-weight:700;line-height:1.7;padding:0 2px 14px"';
+  var html = "";
+  // お気に入りの曲を先頭に。読み込み中・0件・失敗もその場に出す
+  if (!entry || !entry.likedLoaded) {
+    html += '<h3 class="section-title dim shadow-text">お気に入りの曲</h3>'
+      + '<p class="dim shadow-text" ' + noteStyle + ">お気に入りを確認しています…</p>";
+  } else if (entry.liked && entry.liked.length) {
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px">'
+      + '<h3 class="section-title dim shadow-text" style="margin-bottom:0">お気に入りの曲（' + entry.liked.length + "曲）</h3>"
+      + (entry.liked.length > 1
+        ? '<button id="likedPlayAllBtn" type="button" class="chip glass-soft" aria-label="お気に入りの曲を最初から再生">全部再生</button>'
+        : "")
+      + "</div>"
+      + '<ol style="list-style:none;margin-bottom:28px">'
+      + entry.liked.map(function (t, i) { return trackRowHtml(t, i, "liked"); }).join("") + "</ol>";
+  } else if (entry.likedError) {
+    html += '<h3 class="section-title dim shadow-text">お気に入りの曲</h3>'
+      + '<p class="dim shadow-text" ' + noteStyle + ">" + esc(entry.likedError) + "</p>";
+  } else {
+    html += '<h3 class="section-title dim shadow-text">お気に入りの曲</h3>'
+      + '<p class="dim shadow-text" ' + noteStyle + ">このアーティストでお気に入りに入れている曲はありません。</p>";
+  }
   if (!entry || !entry.loaded) {
     var rows = "";
     for (var i = 0; i < 5; i++) {
@@ -1974,16 +2137,16 @@ function renderArtistBody() {
         + '<div style="width:44px;height:44px;border-radius:10px;background:rgba(0,0,0,0.28);flex-shrink:0"></div>'
         + '<div style="flex:1"><div class="bar" style="width:66%"></div><div class="bar short"></div></div></div>';
     }
-    body.innerHTML = '<div aria-label="読み込み中">' + rows + "</div>";
+    html += '<div aria-label="読み込み中">' + rows + "</div>";
+    body.innerHTML = html;
+    bindArtistRows(body, entry);
     return;
   }
-  var noteStyle = 'style="font-size:12px;font-weight:700;line-height:1.7;padding:0 2px 14px"';
-  var html = "";
   if (entry.top && entry.top.length) {
     html += '<h3 class="section-title dim shadow-text">' + esc(entry.topLabel || "人気曲") + "</h3>"
       + (entry.topNote ? '<p class="dim shadow-text" ' + noteStyle + ">" + esc(entry.topNote) + "</p>" : "")
       + '<ol style="list-style:none;margin-bottom:28px">'
-      + entry.top.map(function (t, i) { return trackRowHtml(t, i); }).join("") + "</ol>";
+      + entry.top.map(function (t, i) { return trackRowHtml(t, i, "top"); }).join("") + "</ol>";
   } else if (entry.topError) {
     html += '<h3 class="section-title dim shadow-text">曲</h3>'
       + '<p class="dim shadow-text" ' + noteStyle + ">曲を取得できませんでした（" + esc(entry.topError) + "）</p>";
@@ -1996,28 +2159,47 @@ function renderArtistBody() {
     html += '<h3 class="section-title dim shadow-text">アルバム</h3>'
       + '<p class="dim shadow-text" ' + noteStyle + ">アルバムを取得できませんでした（" + esc(entry.albumsError) + "）</p>";
   }
-  if (!(entry.top && entry.top.length) && !(entry.albums && entry.albums.length)) {
+  if (!(entry.top && entry.top.length) && !(entry.albums && entry.albums.length)
+      && !(entry.liked && entry.liked.length)) {
     html += '<p class="dim shadow-text" ' + noteStyle + ">上の再生ボタンからそのまま聴けます。</p>";
   }
-  if (entry.topError || entry.albumsError) {
+  if (entry.topError || entry.albumsError || entry.likedError) {
     html += '<button id="artistRetryBtn" type="button" class="more-btn glass-soft" aria-label="曲とアルバムをもう一度取得する">もう一度取得する</button>';
   }
   body.innerHTML = html;
+  bindArtistRows(body, entry);
+}
+function bindArtistRows(body, entry) {
+  if (!entry) return;
   var retry = $("artistRetryBtn");
   if (retry) retry.addEventListener("click", function () {
+    // お気に入りだけ失敗していたら、Liked Songsのキャッシュも捨てて読み直す
+    if (entry.likedError) delete contextCache["liked"];
     delete artistCache[openItem.uri];
     loadArtistData(openItem);
     renderDetailTracks();
   });
+  function playFrom(list, uri, label) {
+    setNeighborList(openItem.title, list, openItem.uri);
+    var idx = list ? list.findIndex(function (t) { return t.uri === uri; }) : -1;
+    var uris = idx >= 0 ? list.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [uri];
+    listContext = { uri: openItem.uri, name: openItem.title };
+    Store.setJson("list-context", listContext);
+    contextNames[openItem.uri] = openItem.title;
+    requestPlay({ kind: "uris", uris: uris }, label || (idx >= 0 ? list[idx].name : openItem.title));
+  }
+  var likedAll = $("likedPlayAllBtn");
+  if (likedAll && entry.liked && entry.liked.length) {
+    likedAll.addEventListener("click", function () {
+      playFrom(entry.liked, entry.liked[0].uri, openItem.title + "のお気に入り");
+    });
+  }
   body.querySelectorAll("[data-track-row]").forEach(function (el) {
     el.addEventListener("click", function () {
       var uri = el.getAttribute("data-track-row");
-      var idx = entry.top.findIndex(function (t) { return t.uri === uri; });
-      var uris = idx >= 0 ? entry.top.slice(idx).map(function (t) { return t.uri; }) : [uri];
-      listContext = { uri: openItem.uri, name: openItem.title };
-      Store.setJson("list-context", listContext);
-      contextNames[openItem.uri] = openItem.title;
-      requestPlay({ kind: "uris", uris: uris }, idx >= 0 ? entry.top[idx].name : openItem.title);
+      // 同じ曲がお気に入りと人気曲の両方にあっても、押した側の並びで続ける
+      var list = el.getAttribute("data-track-source") === "liked" ? entry.liked : entry.top;
+      playFrom(list, uri, null);
     });
   });
   body.querySelectorAll("[data-tile]").forEach(function (el) {
