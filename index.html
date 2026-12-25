@@ -1828,34 +1828,137 @@ function renderDetailTracks() {
     });
   });
 }
+function apiErrorText(res) {
+  if (!res) return "通信エラー";
+  var msg = res.json && ((res.json.error && res.json.error.message)
+    || res.json.error_description
+    || (typeof res.json.error === "string" ? res.json.error : null));
+  return (res.status ? "HTTP " + res.status : "通信エラー") + (msg ? "：" + msg : "");
+}
 function loadArtistData(item) {
   var entry = artistCache[item.uri];
   if (entry && (entry.loaded || entry.loading)) return;
-  entry = artistCache[item.uri] = { top: null, albums: null, loaded: false, loading: true };
+  entry = artistCache[item.uri] = {
+    top: null, albums: null, loaded: false, loading: true,
+    topLabel: "人気曲", topNote: "", topError: "", albumsError: ""
+  };
   var id = item.uri.split(":")[2];
-  var topP = api("/artists/" + id + "/top-tracks?market=from_token").then(function (res) {
-    if (isOk(res) && res.json && res.json.tracks) return res;
-    return api("/artists/" + id + "/top-tracks");
-  }).then(function (res) {
-    entry.top = (isOk(res) && res.json && res.json.tracks ? res.json.tracks : [])
-      .map(function (t) { return trackFromApi(t); }).filter(Boolean);
+  function isOwnTrack(t) {
+    return (t.artists || []).some(function (a) { return a.id === id || a.uri === item.uri; });
+  }
+  function dedupeTracks(tracks) {
+    var seen = {}, out = [];
+    tracks.forEach(function (t) {
+      if (!t) return;
+      var key = (t.name || "").toLowerCase();
+      if (seen[t.uri] || seen[key]) return; // 同じ曲が別アルバム収録で重なるのを抑える
+      seen[t.uri] = true; seen[key] = true;
+      out.push(t);
+    });
+    return out;
+  }
+  // 人気曲: top-tracks は Personal ティアで廃止され 403 になるため、
+  // 失敗したら検索API（artist名で track 検索）にフォールバックする
+  var topP = api("/artists/" + id + "/top-tracks?market=JP").then(function (res) {
+    if (isOk(res) && res.json && res.json.tracks && res.json.tracks.length) {
+      entry.top = dedupeTracks(res.json.tracks.map(function (t) { return trackFromApi(t); }));
+      return null;
+    }
+    var topErr = apiErrorText(res);
+    var name = (item.title || "").replace(/"/g, "").trim();
+    var attempts = [
+      "/search?q=" + encodeURIComponent('artist:"' + name + '"') + "&type=track&limit=10&market=JP",
+      "/search?q=" + encodeURIComponent('artist:"' + name + '"') + "&type=track&limit=10",
+      "/search?q=" + encodeURIComponent(name) + "&type=track&limit=10&market=JP",
+      "/search?q=" + encodeURIComponent(name) + "&type=track&limit=10"
+    ];
+    var searchErr = "";
+    function searchStep(i) {
+      if (i >= attempts.length) {
+        entry.top = [];
+        entry.topError = "人気曲 " + topErr + "／検索 " + (searchErr || "該当する曲なし");
+        return null;
+      }
+      return api(attempts[i]).then(function (sres) {
+        if (isOk(sres) && sres.json && sres.json.tracks) {
+          var matched = (sres.json.tracks.items || []).filter(Boolean).filter(isOwnTrack);
+          if (matched.length) {
+            entry.top = dedupeTracks(matched.map(function (t) { return trackFromApi(t); })).slice(0, 10);
+            entry.topLabel = "このアーティストの曲";
+            entry.topNote = "人気曲リストはSpotify側の制限で取得できないため（" + topErr + "）、検索で見つかった曲を表示しています。";
+            return null;
+          }
+          searchErr = "該当する曲なし";
+        } else {
+          searchErr = apiErrorText(sres);
+        }
+        return searchStep(i + 1);
+      });
+    }
+    return searchStep(0);
   });
-  var albumsP = api("/artists/" + id + "/albums?include_groups=album,single&limit=50&market=from_token")
-    .then(function (res) {
-      if (isOk(res) && res.json && res.json.items) return res;
-      return api("/artists/" + id + "/albums?include_groups=album,single&limit=50");
-    })
-    .then(function (res) {
+  // アルバム: limit の上限が 10 に下がっている（50 指定は 400）。
+  // market は ISO 国コード指定にし、next を辿って最大50件まで集める
+  var albumsP = (function () {
+    var firstUrls = [
+      "/artists/" + id + "/albums?include_groups=album,single&limit=10&market=JP",
+      "/artists/" + id + "/albums?include_groups=album,single&limit=10",
+      "/artists/" + id + "/albums?limit=10&market=JP",
+      "/artists/" + id + "/albums?limit=10"
+    ];
+    var raw = [], lastErr = "";
+    function collect(res, pagesLeft) {
+      raw = raw.concat((res.json.items || []).filter(Boolean));
+      var next = res.json.next;
+      if (!next || pagesLeft <= 1 || raw.length >= 50) return null;
+      return api(next).then(function (nres) {
+        if (isOk(nres) && nres.json && nres.json.items) return collect(nres, pagesLeft - 1);
+        lastErr = apiErrorText(nres);
+        return null;
+      });
+    }
+    function firstStep(i) {
+      if (i >= firstUrls.length) return null;
+      return api(firstUrls[i]).then(function (res) {
+        if (isOk(res) && res.json && res.json.items) return collect(res, 5);
+        lastErr = apiErrorText(res);
+        return firstStep(i + 1);
+      });
+    }
+    return firstStep(0).then(function () {
       var seen = {}, out = [];
-      ((res.json && res.json.items) || []).filter(Boolean).forEach(function (a) {
+      raw.forEach(function (a) {
+        if (a.album_group && a.album_group !== "album" && a.album_group !== "single") return;
         var key = (a.name || "").toLowerCase();
         if (seen[key]) return; // 同名の通常盤／限定盤などが並ぶのを抑える
         seen[key] = true;
         out.push(albumItem(a));
       });
       entry.albums = out;
+      if (!out.length) entry.albumsError = lastErr || "アルバムが見つかりませんでした";
     });
+  })();
   Promise.all([topP, albumsP]).then(function () {
+    // 曲がどちらでも取れなかったら、先頭アルバムの収録曲で補う
+    if (entry.top && entry.top.length) return null;
+    if (!entry.albums || !entry.albums.length) return null;
+    var album = entry.albums[0];
+    var albumId = album.uri.split(":")[2];
+    return api("/albums/" + albumId + "/tracks?limit=10&market=JP").then(function (res) {
+      if (isOk(res) && res.json && res.json.items) return res;
+      return api("/albums/" + albumId + "/tracks?limit=10");
+    }).then(function (res) {
+      if (!isOk(res) || !res.json || !res.json.items || !res.json.items.length) return;
+      var items = res.json.items.filter(Boolean);
+      var own = items.filter(isOwnTrack);
+      entry.top = dedupeTracks((own.length ? own : items).map(function (t) { return trackFromApi(t, album.img); }));
+      if (entry.top.length) {
+        entry.topLabel = "このアーティストの曲";
+        entry.topNote = "人気曲リストはSpotify側の制限で取得できないため、アルバム「" + album.title + "」の曲を表示しています。";
+        entry.topError = "";
+      }
+    });
+  }).then(function () {
     entry.loaded = true; entry.loading = false;
     if (openItem === item) renderDetailTracks();
   });
@@ -1874,18 +1977,38 @@ function renderArtistBody() {
     body.innerHTML = '<div aria-label="読み込み中">' + rows + "</div>";
     return;
   }
+  var noteStyle = 'style="font-size:12px;font-weight:700;line-height:1.7;padding:0 2px 14px"';
   var html = "";
   if (entry.top && entry.top.length) {
-    html += '<h3 class="section-title dim shadow-text">人気曲</h3>'
+    html += '<h3 class="section-title dim shadow-text">' + esc(entry.topLabel || "人気曲") + "</h3>"
+      + (entry.topNote ? '<p class="dim shadow-text" ' + noteStyle + ">" + esc(entry.topNote) + "</p>" : "")
       + '<ol style="list-style:none;margin-bottom:28px">'
       + entry.top.map(function (t, i) { return trackRowHtml(t, i); }).join("") + "</ol>";
+  } else if (entry.topError) {
+    html += '<h3 class="section-title dim shadow-text">曲</h3>'
+      + '<p class="dim shadow-text" ' + noteStyle + ">曲を取得できませんでした（" + esc(entry.topError) + "）</p>";
   }
   if (entry.albums && entry.albums.length) {
     registerItems([{ items: entry.albums }]);
     html += '<h3 class="section-title dim shadow-text">アルバム</h3>'
       + '<div class="grid">' + entry.albums.map(tileHtml).join("") + "</div>";
+  } else if (entry.albumsError) {
+    html += '<h3 class="section-title dim shadow-text">アルバム</h3>'
+      + '<p class="dim shadow-text" ' + noteStyle + ">アルバムを取得できませんでした（" + esc(entry.albumsError) + "）</p>";
   }
-  body.innerHTML = html || '<p class="empty-msg dim">曲もアルバムも取得できませんでした。上の再生ボタンからそのまま聴けます。</p>';
+  if (!(entry.top && entry.top.length) && !(entry.albums && entry.albums.length)) {
+    html += '<p class="dim shadow-text" ' + noteStyle + ">上の再生ボタンからそのまま聴けます。</p>";
+  }
+  if (entry.topError || entry.albumsError) {
+    html += '<button id="artistRetryBtn" type="button" class="more-btn glass-soft" aria-label="曲とアルバムをもう一度取得する">もう一度取得する</button>';
+  }
+  body.innerHTML = html;
+  var retry = $("artistRetryBtn");
+  if (retry) retry.addEventListener("click", function () {
+    delete artistCache[openItem.uri];
+    loadArtistData(openItem);
+    renderDetailTracks();
+  });
   body.querySelectorAll("[data-track-row]").forEach(function (el) {
     el.addEventListener("click", function () {
       var uri = el.getAttribute("data-track-row");
