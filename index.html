@@ -190,6 +190,42 @@
     border-color: rgba(255,255,255,0.55);
   }
   .oval:active { transform: scale(0.95); }
+  /* 右下のクイックボタン（レコードノイズ / レコードだけ表示）。
+     曲名ブロックの右側の空きに置くので、操作ボタン列とは競合しない */
+  #quickBtns { position: absolute; right: 4px; top: 2px; z-index: 45; display: flex; gap: 8px; }
+  #bottomFlex > div:first-child { padding-right: 96px; }
+  @media (min-width: 1024px) {
+    #bottomFlex > div:first-child { padding-right: 0; }
+    /* デスクトップは操作ボタン列が右寄せになるので、その上（背景の空き）へ逃がす */
+    #quickBtns { top: -56px; right: 4px; }
+  }
+  .quick-btn {
+    width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+    color: #fff; transition: transform 120ms ease, background 160ms ease, color 160ms ease;
+  }
+  .quick-btn:active { transform: scale(0.94); }
+  .quick-btn.pressed { background: rgba(255,255,255,0.92); color: #111; border-color: rgba(255,255,255,0.9); }
+  #fsHint {
+    position: absolute; left: 50%; z-index: 50; pointer-events: none; white-space: nowrap;
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 26px);
+    transform: translateX(-50%); border-radius: 999px; padding: 7px 14px;
+    font-size: 12px; font-weight: 700; color: #fff;
+    background: rgba(10,10,14,0.62); border: 1px solid rgba(255,255,255,0.30);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+    opacity: 0; transition: opacity 500ms ease;
+  }
+  #fsHint.show { opacity: 1; }
+  /* レコードだけ表示: UIを全部消して盤と針と背景だけにする。
+     戻るのは背景タップ（盤面タップの再生/停止とは競合しない）かEsc */
+  #stage { transition: width 450ms cubic-bezier(.4,0,.2,1); }
+  body.record-only #topbar, body.record-only #bottomBar, body.record-only #guide,
+  body.record-only #notice, body.record-only #tabBarWrap { display: none !important; }
+  body.record-only #stageWrap { align-items: center; padding-top: 0; }
+  body.record-only #stage { width: min(124vw, calc(100dvh - 24px)); }
+  @media (min-width: 1024px) {
+    body.record-only #stage { width: min(94vw, calc(100dvh - 32px), 1080px); }
+  }
+  @media (prefers-reduced-motion: reduce) { #stage, #fsHint { transition: none; } }
 
   /* ---------- tab bar ---------- */
   #tabBarWrap { display: flex; flex-shrink: 0; justify-content: center; padding: 6px 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 8px); }
@@ -311,6 +347,19 @@
   .color-pick { display: flex; height: 44px; align-items: center; gap: 8px; border-radius: 999px; background: rgba(255,255,255,0.15); padding: 0 12px; font-size: 14px; font-weight: 700; }
   .color-pick input { width: 40px; height: 32px; border: none; background: transparent; cursor: pointer; padding: 0; }
   .danger-btn { margin-top: 18px; width: 100%; border-radius: 999px; padding: 11px; font-size: 14px; font-weight: 800; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); }
+  .setting-toggle {
+    margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    border-radius: 16px; padding: 14px 16px; text-align: left; color: #fff;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24);
+  }
+  .setting-toggle b { font-size: 14px; }
+  .setting-toggle .sub { display: block; margin-top: 4px; font-size: 12px; line-height: 1.55; }
+  .setting-toggle .toggle-state {
+    flex-shrink: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.30); color: rgba(255,255,255,0.75);
+  }
+  .setting-toggle.pressed .toggle-state { background: rgba(255,255,255,0.94); color: #111; border-color: rgba(255,255,255,0.9); }
+  .setting-toggle:active { transform: scale(0.99); }
 </style>
 </head>
 <body>
@@ -411,6 +460,20 @@
       <p id="notice" role="status" style="display:none"></p>
 
       <div id="bottomBar">
+        <div id="quickBtns">
+          <button id="noiseBtn" type="button" class="quick-btn glass-soft" aria-label="レコードノイズをオンにする" aria-pressed="false" title="レコードノイズ">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="13.5" r="7.5" />
+              <circle cx="10.5" cy="13.5" r="1.8" />
+              <path d="M18.5 3.5h.01M21 7h.01M16 6.5h.01" stroke-width="2.6" />
+            </svg>
+          </button>
+          <button id="fsBtn" type="button" class="quick-btn glass-soft" aria-label="レコードだけ表示にする" aria-pressed="false" title="レコードだけ表示">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+            </svg>
+          </button>
+        </div>
         <div id="bottomFlex">
           <div style="min-width:0" class="shadow-text">
             <h1 id="trackTitle">針を落とそう</h1>
@@ -457,6 +520,7 @@
           </div>
         </div>
       </div>
+      <p id="fsHint" aria-hidden="true">背景タップで戻る</p>
     </main>
 
     <!-- browse -->
@@ -526,7 +590,7 @@
 <div id="settingsSheet" class="sheet-backdrop" role="dialog" aria-label="背景と設定">
   <div class="sheet">
     <div class="sheet-head">
-      <h2>背景</h2>
+      <h2>設定</h2>
       <button id="settingsClose" type="button" class="sheet-close" aria-label="閉じる">×</button>
     </div>
     <button id="bgAutoBtn" type="button" class="bg-auto" aria-pressed="true">
@@ -534,6 +598,13 @@
       <span class="sub">再生中のジャケットの色に合わせる</span>
     </button>
     <div id="swatches" class="swatches"></div>
+
+    <h2 style="margin-top:26px;font-size:16px;font-weight:800">音</h2>
+    <button id="noiseToggle" type="button" class="setting-toggle" aria-pressed="false" aria-label="レコードノイズのオン・オフ">
+      <span><b>レコードノイズ</b>
+      <span class="sub dim">再生中だけ、パチパチ音と軽いサーフェスノイズを小さく重ねる。Spotify側の音自体は変えられないので、このアプリ側で鳴らす。</span></span>
+      <span class="toggle-state">OFF</span>
+    </button>
 
     <h2 style="margin-top:26px;font-size:16px;font-weight:800">Spotify連携</h2>
     <p id="accountLine" class="dim" style="margin-top:8px"></p>
@@ -616,6 +687,10 @@ var anchor = { progress: 0, at: Date.now() };
 var devices = [];
 var sessionDeviceId = Store.get("device-id") || null;
 var listContext = Store.json("list-context"); // {uri, name} uri may be "liked"
+var displayContext = Store.json("display-context"); // 左上に出す文脈 {uri, name, trackUri}
+var expectedSelection = null; // このアプリで選んだ文脈。Spotify側の反映待ち・古い文脈で上書きしないための控え
+var recordOnly = false;
+var vinylNoiseOn = Store.get("vinyl-noise") === "1";
 var pending = Store.json("pending"); // {id, label, intent}
 if (pending && Date.now() - pending.id > 15 * 60 * 1000) { pending = null; Store.setJson("pending", null); }
 var guideDismissed = false;
@@ -665,11 +740,128 @@ var detailLoadingAll = false;
   }
 })();
 
+if (!displayContext && listContext && listContext.uri) {
+  displayContext = { uri: listContext.uri, name: listContext.name || null,
+    trackUri: playback && playback.track ? playback.track.uri : null };
+}
 function effectivePlaying() { return override ? override.playing : !!(playback && playback.playing); }
 function listContextUri() {
   if (listContext && listContext.uri) return listContext.uri;
   if (playback && playback.contextUri && /^spotify:(playlist|album):/.test(playback.contextUri)) return playback.contextUri;
   return null;
+}
+function persistDisplayContext() { Store.setJson("display-context", displayContext); }
+/* 曲を選んだ瞬間に左上の文脈を切り替える。Spotify側の反映を待つと
+   前のプレイリスト名が残って見えるため、選曲と同時に表示を更新し、
+   expectedSelectionに控えてポーリングの古い文脈で戻らないようにする */
+function noteSelection(uri, name, trackUri, uris) {
+  displayContext = { uri: uri || null, name: name || null, trackUri: trackUri || null };
+  persistDisplayContext();
+  expectedSelection = { uri: uri || null, name: name || null, trackUri: trackUri || null,
+    uris: uris && uris.length ? uris.slice() : null, at: Date.now() };
+  renderPlayer();
+}
+function preserveSelection(trackUri) {
+  if (!displayContext) return;
+  expectedSelection = { uri: displayContext.uri, name: displayContext.name,
+    trackUri: trackUri || null,
+    uris: neighborList && neighborList.tracks ? neighborList.tracks.map(function (t) { return t.uri; }) : null,
+    at: Date.now() };
+}
+function adoptContext(uri, name, trackUri) {
+  listContext = { uri: uri, name: name || null };
+  Store.setJson("list-context", listContext);
+  displayContext = { uri: uri, name: name || null, trackUri: trackUri || null };
+  persistDisplayContext();
+  if (name && uri !== "liked") contextNames[uri] = name;
+  if (playback) playback.contextUri = uri;
+  expectedSelection = null; // 採用した文脈が真実。選曲の控えは役目を終える
+}
+function clearContextToAlbum(trackUri) {
+  // 文脈が分からない曲（単曲再生・外部で切り替えた曲など）は
+  // 古いプレイリスト名を残さず、曲のアルバム名表示に落とす
+  listContext = null; Store.setJson("list-context", null);
+  displayContext = { uri: null, name: null, trackUri: trackUri || null };
+  persistDisplayContext();
+  expectedSelection = null;
+  if (playback) playback.contextUri = null;
+}
+function contextLabel() {
+  if (displayContext && displayContext.name) return displayContext.name;
+  var t = playback && playback.track;
+  if (t && t.albumName && (!displayContext || !displayContext.trackUri || displayContext.trackUri === t.uri)) {
+    return t.albumName;
+  }
+  return "レコードプレーヤー";
+}
+/* Spotifyが返した文脈と、左上の表示を一致させる。
+   Liked Songsは collection 文脈（または文脈なし）で返るため、
+   プレイリスト/アルバム以外を無視すると前の名前が残る。ここで全部捌く */
+function reconcileContext(raw, track) {
+  var trackUri = track ? track.uri : null;
+  var exp = expectedSelection;
+  // 曲が特定できない控え（プレイリスト全体の再生など）は短時間だけ有効
+  var expWindow = exp && (exp.trackUri || exp.uris) ? 30000 : 8000;
+  var expFresh = !!(exp && Date.now() - exp.at < expWindow);
+  if (raw && raw.uri) {
+    var uri = raw.uri, type = raw.type || "";
+    var isLikedCtx = type === "collection" || uri.indexOf("spotify:collection") === 0 || /:collection($|:)/.test(uri);
+    var effectiveUri = isLikedCtx ? "liked" : uri;
+    if (expFresh && exp.uri !== effectiveUri) {
+      var matchesExp = (exp.trackUri && trackUri === exp.trackUri)
+        || (exp.uris && exp.uris.indexOf(trackUri) !== -1);
+      // 選んだ曲が鳴っているのに前の文脈が返ってくる間は、選んだ文脈を保つ
+      if (matchesExp) {
+        exp.at = Date.now();
+        if (displayContext && displayContext.trackUri !== trackUri) {
+          displayContext.trackUri = trackUri; persistDisplayContext();
+        }
+        return;
+      }
+      // まだ前の曲が返っている切り替え直後も戻さない
+      if (exp.trackUri && trackUri !== exp.trackUri) return;
+      if (!exp.trackUri && Date.now() - exp.at < 2500) return;
+    }
+    if (isLikedCtx) {
+      adoptContext("liked", "Liked Songs", trackUri);
+      return;
+    }
+    var m = uri.match(/^spotify:(playlist|album|artist):([A-Za-z0-9]+)$/);
+    if (m) {
+      var known = (displayContext && displayContext.uri === uri ? displayContext.name : null)
+        || (listContext && listContext.uri === uri ? listContext.name : null)
+        || contextNames[uri];
+      adoptContext(uri, known, trackUri);
+      if (!known) fetchContextName(uri);
+      return;
+    }
+    clearContextToAlbum(trackUri);
+    return;
+  }
+  // 文脈なし: uris再生（Liked Songs・単曲・アーティストの曲並び等）
+  if (expFresh) {
+    var matches = !exp.trackUri || trackUri === exp.trackUri
+      || (exp.uris && exp.uris.indexOf(trackUri) !== -1);
+    if (matches) {
+      if (exp.trackUri || exp.uris) exp.at = Date.now(); // 並びの中で曲送りしている間は文脈を維持
+      if (displayContext && displayContext.trackUri !== trackUri) {
+        displayContext.trackUri = trackUri; persistDisplayContext();
+      }
+      return;
+    }
+    if (Date.now() - exp.at < 2500) return; // 切り替え直後、前の曲がまだ返っている
+    expectedSelection = null; // 外部で別の曲に切り替わった
+  }
+  // 最後に選んだリストの並びの中で曲送りしているなら文脈はそのまま
+  if (displayContext && displayContext.uri && neighborList
+      && neighborList.contextUri === displayContext.uri
+      && neighborList.tracks.some(function (t) { return t.uri === trackUri; })) {
+    if (displayContext.trackUri !== trackUri) {
+      displayContext.trackUri = trackUri; persistDisplayContext();
+    }
+    return;
+  }
+  clearContextToAlbum(trackUri);
 }
 function saveSnapshot() {
   if (!playback || !playback.track) return;
@@ -677,6 +869,7 @@ function saveSnapshot() {
     track: playback.track,
     progressMs: Math.round(frozenMs !== null && !effectivePlaying() ? frozenMs : getProgress()),
     contextUri: listContextUri(),
+    displayContext: displayContext,
     deviceName: playback.deviceName || null,
     shuffle: !!playback.shuffle,
     at: Date.now()
@@ -955,9 +1148,8 @@ function renderPlayer() {
   $("shuffleBtn").setAttribute("aria-pressed", String(shuffle));
   $("shuffleIcon").style.opacity = shuffle ? "1" : "0.55";
 
-  var ctxUri = listContextUri();
-  var ctxName = (listContext && listContext.name) || (ctxUri && contextNames[ctxUri]) || null;
-  $("contextName").textContent = ctxName || "レコードプレーヤー";
+  $("contextName").textContent = contextLabel();
+  updateVinylNoise();
 
   if (playback && playback.track) {
     $("trackTitle").innerHTML = esc(playback.track.name) + (playback.track.explicit ? explicitBadgeHtml() : "");
@@ -1036,26 +1228,23 @@ function pollPlayer() {
         uri: item.uri, name: item.name,
         artists: (item.artists || []).map(function (a) { return a.name; }),
         img: item.album && item.album.images && item.album.images[0] ? item.album.images[0].url : null,
+        albumName: item.album ? item.album.name || null : null,
+        albumUri: item.album ? item.album.uri || null : null,
         duration: item.duration_ms || 0, explicit: !!item.explicit
       } : (playback && playback.track ? playback.track : null);
       playback = {
         playing: !!j.is_playing,
         progressMs: j.progress_ms || 0,
         shuffle: !!j.shuffle_state,
-        contextUri: j.context ? j.context.uri : (playback ? playback.contextUri : null),
+        // 文脈なしのとき前の文脈を引き継がない（古いプレイリスト名が残る原因）
+        contextUri: j.context ? j.context.uri : null,
         deviceName: j.device ? j.device.name : (playback ? playback.deviceName : null),
         track: track
       };
+      if (item) reconcileContext(j.context || null, track);
       if (!(override && !override.playing)) anchor = { progress: playback.progressMs, at: Date.now() };
       if (playback.playing && !(override && !override.playing)) frozenMs = null;
       if (!playback.playing && !(override && override.playing)) frozenMs = playback.progressMs;
-      if (playback.contextUri && /^spotify:(playlist|album):/.test(playback.contextUri)) {
-        if (!listContext || listContext.uri !== playback.contextUri) {
-          listContext = { uri: playback.contextUri, name: contextNames[playback.contextUri] || null };
-          Store.setJson("list-context", listContext);
-          fetchContextName(playback.contextUri);
-        }
-      }
       var uri = playback.track ? playback.track.uri : null;
       if (uri !== lastTrackUri) {
         lastTrackUri = uri;
@@ -1076,13 +1265,16 @@ function schedulePoll() {
 }
 function fetchContextName(uri) {
   if (contextNames[uri]) return;
-  var m = uri.match(/^spotify:(playlist|album):([A-Za-z0-9]+)$/);
+  var m = uri.match(/^spotify:(playlist|album|artist):([A-Za-z0-9]+)$/);
   if (!m) return;
   api("/" + m[1] + "s/" + m[2] + "?fields=name").then(function (res) {
     if (isOk(res) && res.json && res.json.name) {
       contextNames[uri] = res.json.name;
       if (listContext && listContext.uri === uri && !listContext.name) {
         listContext.name = res.json.name; Store.setJson("list-context", listContext);
+      }
+      if (displayContext && displayContext.uri === uri && !displayContext.name) {
+        displayContext.name = res.json.name; persistDisplayContext();
       }
       renderPlayer();
     }
@@ -1239,6 +1431,7 @@ function togglePlay() {
   if (effectivePlaying()) { pauseNow(); return; }
   if (pending) { executeIntent(pending); return; }
   if (playback && playback.track) {
+    preserveSelection(playback.track.uri);
     var pos = Math.round(frozenMs !== null ? frozenMs : getProgress());
     if (playback.track.duration && pos > playback.track.duration - 1500) pos = 0;
     requestPlay({
@@ -1254,37 +1447,48 @@ function togglePlay() {
 // executeIntent失敗時に文脈つきで一度だけやり直す形にしている（下のcheckDevices経由）。
 function playContext(uri, label) {
   if (uri === "liked") {
+    listContext = { uri: "liked", name: "Liked Songs" }; Store.setJson("list-context", listContext);
+    noteSelection("liked", "Liked Songs", null, null);
     ensureContextTracks("liked", 100).then(function (tracks) {
       setNeighborList("Liked Songs", tracks, "liked");
-      listContext = { uri: "liked", name: "Liked Songs" }; Store.setJson("list-context", listContext);
-      requestPlay({ kind: "uris", uris: tracks.slice(0, 100).map(function (t) { return t.uri; }) }, label || "Liked Songs");
+      var uris = tracks.slice(0, 100).map(function (t) { return t.uri; });
+      noteSelection("liked", "Liked Songs", uris[0] || null, uris);
+      requestPlay({ kind: "uris", uris: uris }, label || "Liked Songs");
     });
     return;
   }
   setNeighborList(label, contextCache[uri] ? contextCache[uri].tracks : null, uri);
   listContext = { uri: uri, name: label || null }; Store.setJson("list-context", listContext);
   if (label) contextNames[uri] = label;
+  noteSelection(uri, label || null, null, null);
   requestPlay({ kind: "context", uri: uri }, label);
 }
 function playTrackInContext(contextUri, trackUri, label, contextName) {
-  listContext = { uri: contextUri, name: contextName || (listContext && listContext.uri === contextUri ? listContext.name : null) };
+  var name = contextName
+    || (contextUri === "liked" ? "Liked Songs" : null)
+    || (listContext && listContext.uri === contextUri ? listContext.name : null);
+  listContext = { uri: contextUri, name: name };
   Store.setJson("list-context", listContext);
   if (contextName && contextUri !== "liked") contextNames[contextUri] = contextName;
+  noteSelection(contextUri, name, trackUri, null);
   if (contextUri === "liked") {
     ensureContextTracks("liked", 0).then(function (tracks) {
       setNeighborList("Liked Songs", tracks, "liked");
       var idx = tracks.findIndex(function (t) { return t.uri === trackUri; });
       var uris = idx >= 0 ? tracks.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [trackUri];
+      noteSelection("liked", "Liked Songs", trackUri, uris);
       requestPlay({ kind: "trackInContext", contextUri: "liked", trackUri: trackUri, uris: uris }, label);
     });
     return;
   }
-  setNeighborList(contextName, contextCache[contextUri] ? contextCache[contextUri].tracks : null, contextUri);
+  setNeighborList(name, contextCache[contextUri] ? contextCache[contextUri].tracks : null, contextUri);
   requestPlay({ kind: "trackInContext", contextUri: contextUri, trackUri: trackUri }, label);
 }
-function playSingleTrack(trackUri, label) {
+function playSingleTrack(trackUri, label, albumName) {
   setNeighborList(null, null, null);
   listContext = null; Store.setJson("list-context", null);
+  // 単曲は文脈なし。古い名前を消して、アルバム名（取れていれば）を出す
+  noteSelection(null, albumName || null, trackUri, [trackUri]);
   requestPlay({ kind: "uris", uris: [trackUri] }, label);
 }
 function skipErrorText(res, dir) {
@@ -1310,6 +1514,7 @@ function skipNeighbor(dir) {
     var path = dir > 0 ? "/me/player/next" : "/me/player/previous";
     function done() {
       override = { playing: true, at: Date.now() }; frozenMs = null;
+      preserveSelection(null);
       renderPlayer();
       setTimeout(pollPlayer, 600);
       setTimeout(pollPlayer, 1600);
@@ -1345,12 +1550,10 @@ function skipNeighbor(dir) {
       if (neighborList.contextUri) {
         listContext = { uri: neighborList.contextUri, name: neighborList.name };
         Store.setJson("list-context", listContext);
-        if (neighborList.name) contextNames[neighborList.contextUri] = neighborList.name;
       }
-      requestPlay({
-        kind: "uris",
-        uris: neighborList.tracks.slice(nIdx + dir, nIdx + dir + 100).map(function (t) { return t.uri; })
-      }, neighbor.name);
+      var neighborUris = neighborList.tracks.slice(nIdx + dir, nIdx + dir + 100).map(function (t) { return t.uri; });
+      noteSelection(neighborList.contextUri, neighborList.name, neighbor.uri, neighborUris);
+      requestPlay({ kind: "uris", uris: neighborUris }, neighbor.name);
       return;
     }
     // リストの端なら文脈/API側へ落とす(端の外に続きがあるかもしれない)
@@ -1458,6 +1661,7 @@ function liftNeedle() {
 }
 function dropNeedle(f) {
   if (!playback || !playback.track || !playback.track.duration) return;
+  preserveSelection(playback.track.uri);
   var duration = playback.track.duration;
   var targetMs = Math.round(Math.min(0.99, f) * duration);
   if (effectivePlaying()) {
@@ -1536,8 +1740,11 @@ function initKeyboard() {
   }
   window.addEventListener("keydown", function (e) {
     if ($("settingsSheet").classList.contains("open") || $("setupSheet").classList.contains("open")) return;
+    if (e.key === "Escape" && recordOnly) { setRecordOnly(false); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || inField(e)) return;
-    if (e.code === "Space" || e.key === " ") {
+    if ((e.key === "f" || e.key === "F") && currentTab === "player") {
+      if (!e.repeat) setRecordOnly(!recordOnly);
+    } else if (e.code === "Space" || e.key === " ") {
       e.preventDefault();
       if (!e.repeat) togglePlay();
     } else if (e.key === "ArrowRight") {
@@ -1558,6 +1765,7 @@ function pauseOnLeave(cancelPending) {
   if (leavePauseSent || !effectivePlaying() || !tokens) return;
   leavePauseSent = true;
   override = { playing: false, at: Date.now() };
+  updateVinylNoise();
   frozenMs = getProgress();
   anchor = { progress: frozenMs, at: Date.now() };
   if (playback) { playback.playing = false; playback.progressMs = frozenMs; }
@@ -1579,6 +1787,7 @@ function markSpotifyTrip() {
 }
 function initVisibility() {
   document.addEventListener("visibilitychange", function () {
+    updateVinylNoise();
     if (!document.hidden) {
       spotifyTrip = false; leavePauseSent = false;
       pollPlayer().then(schedulePoll);
@@ -1602,6 +1811,8 @@ function trackFromApi(t, fallbackImg) {
       return a.id || (a.uri ? a.uri.split(":")[2] : null);
     }).filter(Boolean),
     img: t.album && t.album.images && t.album.images[0] ? t.album.images[0].url : (fallbackImg || null),
+    albumName: t.album ? t.album.name || null : null,
+    albumUri: t.album ? t.album.uri || null : null,
     duration: t.duration_ms || 0, explicit: !!t.explicit
   };
 }
@@ -1834,7 +2045,7 @@ function loadSearch(query) {
     var j = res.json;
     return [
       { title: "曲", items: ((j.tracks && j.tracks.items) || []).filter(Boolean).map(function (t) {
-          var tr = trackFromApi(t); return { uri: tr.uri, title: tr.name, subtitle: tr.artists, img: tr.img, duration: tr.duration, explicit: tr.explicit };
+          var tr = trackFromApi(t); return { uri: tr.uri, title: tr.name, subtitle: tr.artists, img: tr.img, duration: tr.duration, explicit: tr.explicit, albumName: tr.albumName };
         }) },
       { title: "アーティスト", items: ((j.artists && j.artists.items) || []).filter(Boolean).map(artistItem).filter(Boolean) },
       { title: "アルバム", items: ((j.albums && j.albums.items) || []).filter(Boolean).map(albumItem) },
@@ -2257,12 +2468,14 @@ function bindArtistRows(body, entry) {
     renderDetailTracks();
   });
   function playFrom(list, uri, label) {
-    setNeighborList(openItem.title, list, openItem.uri);
+    var displayName = list === entry.liked ? openItem.title + "のお気に入り" : openItem.title;
+    setNeighborList(displayName, list, openItem.uri);
     var idx = list ? list.findIndex(function (t) { return t.uri === uri; }) : -1;
     var uris = idx >= 0 ? list.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [uri];
-    listContext = { uri: openItem.uri, name: openItem.title };
+    listContext = { uri: openItem.uri, name: displayName };
     Store.setJson("list-context", listContext);
     contextNames[openItem.uri] = openItem.title;
+    noteSelection(openItem.uri, displayName, uri, uris);
     requestPlay({ kind: "uris", uris: uris }, label || (idx >= 0 ? list[idx].name : openItem.title));
   }
   var likedAll = $("likedPlayAllBtn");
@@ -2342,6 +2555,7 @@ function closeDetail() {
 
 /* ---------------- tabs ---------------- */
 function switchTab(tab) {
+  if (tab !== "player" && recordOnly) setRecordOnly(false);
   currentTab = tab;
   $("playerView").style.display = tab === "player" ? "flex" : "none";
   $("browseView").style.display = tab === "browse" ? "flex" : "none";
@@ -2375,6 +2589,7 @@ function renderAccount() {
 }
 var SWATCHES = ["#f59e0b", "#ef4444", "#2563eb", "#0d9488", "#7c3aed", "#ec4899", "#16a34a", "#111827", "#f5f0e6", "#78716c"];
 function renderSettings() {
+  syncNoiseButtons();
   $("bgAutoBtn").style.outline = bgMode === "auto" ? "3px solid #fff" : "none";
   $("bgAutoBtn").setAttribute("aria-pressed", String(bgMode === "auto"));
   var html = SWATCHES.map(function (c) {
@@ -2472,6 +2687,132 @@ function toggleDeviceMenu(open) {
   }
 }
 
+/* ---------------- レコードだけ表示 ---------------- */
+var fsHintTimer = 0;
+function setRecordOnly(on) {
+  recordOnly = !!on;
+  document.body.classList.toggle("record-only", recordOnly);
+  var btn = $("fsBtn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(recordOnly));
+    btn.setAttribute("aria-label", recordOnly ? "通常表示に戻る" : "レコードだけ表示にする");
+  }
+  var hint = $("fsHint");
+  clearTimeout(fsHintTimer);
+  if (hint) {
+    hint.classList.toggle("show", recordOnly);
+    if (recordOnly) fsHintTimer = setTimeout(function () { hint.classList.remove("show"); }, 2600);
+  }
+}
+
+/* ---------------- レコードノイズ ----------------
+   Spotify側の音自体は変えられないため、このアプリ側でWebAudio生成の
+   パチパチ音＋サーフェスノイズを再生中だけ小さく重ねる。
+   停止・非表示・オフでは止まる。設定は保存する。 */
+var noiseCtx = null, noiseMaster = null, noiseTimer = 0, noiseLastShould = null;
+function syncNoiseButtons() {
+  var b = $("noiseBtn");
+  if (b) {
+    b.classList.toggle("pressed", vinylNoiseOn);
+    b.setAttribute("aria-pressed", String(vinylNoiseOn));
+    b.setAttribute("aria-label", vinylNoiseOn ? "レコードノイズをオフにする" : "レコードノイズをオンにする");
+  }
+  var t = $("noiseToggle");
+  if (t) {
+    t.classList.toggle("pressed", vinylNoiseOn);
+    t.setAttribute("aria-pressed", String(vinylNoiseOn));
+    var state = t.querySelector(".toggle-state");
+    if (state) state.textContent = vinylNoiseOn ? "ON" : "OFF";
+  }
+}
+function ensureNoiseCtx() {
+  if (noiseCtx) {
+    if (noiseCtx.state === "suspended") noiseCtx.resume().catch(function () {});
+    return true;
+  }
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  try { noiseCtx = new AC(); } catch (e) { return false; }
+  noiseMaster = noiseCtx.createGain();
+  noiseMaster.gain.value = 0;
+  var soften = noiseCtx.createBiquadFilter();
+  soften.type = "lowpass"; soften.frequency.value = 6800;
+  noiseMaster.connect(soften); soften.connect(noiseCtx.destination);
+  // サーフェスノイズ: ピンク寄りのノイズをループし、帯域を絞って小さく敷く
+  var seconds = 3, len = noiseCtx.sampleRate * seconds;
+  var buffer = noiseCtx.createBuffer(2, len, noiseCtx.sampleRate);
+  for (var ch = 0; ch < 2; ch++) {
+    var data = buffer.getChannelData(ch), last = 0;
+    for (var i = 0; i < len; i++) {
+      var white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 2.4 + white * 0.07;
+    }
+  }
+  var src = noiseCtx.createBufferSource();
+  src.buffer = buffer; src.loop = true;
+  var hp = noiseCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 320;
+  var lp = noiseCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 4200;
+  var surfaceGain = noiseCtx.createGain(); surfaceGain.gain.value = 0.07;
+  src.connect(hp); hp.connect(lp); lp.connect(surfaceGain); surfaceGain.connect(noiseMaster);
+  src.start();
+  noiseLastShould = null;
+  updateVinylNoise();
+  return true;
+}
+function vinylPop(strength) {
+  if (!noiseCtx || !noiseMaster) return;
+  var dur = 0.025 + Math.random() * 0.05;
+  var len = Math.max(1, Math.floor(noiseCtx.sampleRate * dur));
+  var buffer = noiseCtx.createBuffer(1, len, noiseCtx.sampleRate);
+  var data = buffer.getChannelData(0);
+  for (var i = 0; i < len; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+  }
+  var src = noiseCtx.createBufferSource(); src.buffer = buffer;
+  var bp = noiseCtx.createBiquadFilter();
+  bp.type = "bandpass"; bp.frequency.value = 1600 + Math.random() * 3600; bp.Q.value = 0.8;
+  var g = noiseCtx.createGain();
+  g.gain.value = strength || (0.03 + Math.random() * 0.07);
+  src.connect(bp); bp.connect(g); g.connect(noiseMaster);
+  src.start();
+}
+function scheduleCrackles() {
+  clearTimeout(noiseTimer);
+  if (noiseLastShould !== true) return;
+  noiseTimer = setTimeout(function () {
+    if (noiseLastShould === true && !document.hidden) {
+      vinylPop();
+      if (Math.random() < 0.22) setTimeout(function () { vinylPop(); }, 40 + Math.random() * 130);
+    }
+    scheduleCrackles();
+  }, 140 + Math.random() * 1500);
+}
+function updateVinylNoise() {
+  var should = vinylNoiseOn && effectivePlaying() && !document.hidden;
+  if (!noiseCtx) { noiseLastShould = should; return; }
+  if (should && noiseCtx.state === "suspended") noiseCtx.resume().catch(function () {});
+  if (should === noiseLastShould) return;
+  noiseLastShould = should;
+  var t = noiseCtx.currentTime;
+  noiseMaster.gain.cancelScheduledValues(t);
+  noiseMaster.gain.setTargetAtTime(should ? 1 : 0, t, should ? 0.4 : 0.12);
+  if (should) scheduleCrackles();
+  else clearTimeout(noiseTimer);
+}
+function setVinylNoise(on) {
+  vinylNoiseOn = !!on;
+  Store.set("vinyl-noise", vinylNoiseOn ? "1" : "0");
+  if (vinylNoiseOn) ensureNoiseCtx(); // トグル操作自体がユーザー操作なのでここで起こせる
+  syncNoiseButtons();
+  updateVinylNoise();
+  if (vinylNoiseOn && effectivePlaying()) {
+    // 針を落とした感じに、最初だけ少しパチッと
+    setTimeout(function () { vinylPop(0.07); }, 60);
+    setTimeout(function () { vinylPop(0.04); }, 220);
+  }
+}
+
 /* ---------------- init ---------------- */
 function init() {
   applyBg();
@@ -2483,6 +2824,21 @@ function init() {
 
   $("playBtn").addEventListener("click", togglePlay);
   $("discBtn").addEventListener("click", togglePlay);
+  $("fsBtn").addEventListener("click", function () { setRecordOnly(!recordOnly); });
+  $("noiseBtn").addEventListener("click", function () { setVinylNoise(!vinylNoiseOn); });
+  $("noiseToggle").addEventListener("click", function () { setVinylNoise(!vinylNoiseOn); });
+  syncNoiseButtons();
+  // レコードだけ表示中は背景タップで戻る。盤面（再生/停止）と針（ドラッグ）、
+  // ボタン類のタップでは戻らないので操作が競合しない
+  $("playerView").addEventListener("click", function (e) {
+    if (!recordOnly) return;
+    if (e.target.closest && e.target.closest("#discBtn, #grip, button, a")) return;
+    setRecordOnly(false);
+  });
+  // 設定がONのまま開き直した場合は、最初の操作でAudioContextを起こす
+  document.addEventListener("pointerdown", function () {
+    if (vinylNoiseOn) { ensureNoiseCtx(); updateVinylNoise(); }
+  });
   $("shuffleBtn").addEventListener("click", toggleShuffle);
   $("prevBtn").addEventListener("click", function () { skipNeighbor(-1); });
   $("nextBtn").addEventListener("click", function () { skipNeighbor(1); });
@@ -2530,7 +2886,7 @@ function init() {
     if (!tile) return;
     var item = browseItems[tile.getAttribute("data-tile")];
     if (!item) return;
-    if (item.uri.indexOf("spotify:track:") === 0) playSingleTrack(item.uri, item.title);
+    if (item.uri.indexOf("spotify:track:") === 0) playSingleTrack(item.uri, item.title, item.albumName);
     else openDetail(item);
   });
 
@@ -2558,6 +2914,8 @@ function init() {
   });
   $("logoutBtn").addEventListener("click", function () {
     tokens = null; me = null; playback = null; frozenMs = null; lastTrackUri = null;
+    displayContext = null; expectedSelection = null; listContext = null;
+    persistDisplayContext(); Store.setJson("list-context", null);
     Store.setJson("tokens", null);
     Store.setJson("last-playback", null);
     setPending(null);
