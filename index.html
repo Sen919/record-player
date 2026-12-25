@@ -360,6 +360,20 @@
   }
   .setting-toggle.pressed .toggle-state { background: rgba(255,255,255,0.94); color: #111; border-color: rgba(255,255,255,0.9); }
   .setting-toggle:active { transform: scale(0.99); }
+  .noise-volume {
+    margin-top: 10px; border-radius: 16px; padding: 14px 16px 10px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24);
+    transition: opacity 160ms ease;
+  }
+  .noise-volume.off { opacity: 0.55; }
+  .noise-volume-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .noise-volume-head label { font-size: 14px; font-weight: 800; }
+  .noise-volume-value { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .noise-volume input[type="range"] {
+    display: block; width: 100%; height: 36px; margin-top: 2px;
+    accent-color: #fff; cursor: pointer; touch-action: pan-y;
+  }
+  .noise-volume-caps { display: flex; justify-content: space-between; font-size: 11px; }
 </style>
 </head>
 <body>
@@ -602,9 +616,17 @@
     <h2 style="margin-top:26px;font-size:16px;font-weight:800">音</h2>
     <button id="noiseToggle" type="button" class="setting-toggle" aria-pressed="false" aria-label="レコードノイズのオン・オフ">
       <span><b>レコードノイズ</b>
-      <span class="sub dim">再生中だけ、パチパチ音と軽いサーフェスノイズを小さく重ねる。Spotify側の音自体は変えられないので、このアプリ側で鳴らす。</span></span>
+      <span class="sub dim">再生中だけ、ザラザラしたサーフェスヒスとパチパチ音、低いうなりを重ねる。Spotify側の音自体は変えられないので、このアプリ側で鳴らす。iPhoneのマナーモード中は鳴らないことがある。</span></span>
       <span class="toggle-state">OFF</span>
     </button>
+    <div id="noiseVolumeBox" class="noise-volume off">
+      <div class="noise-volume-head">
+        <label for="noiseVolume">ノイズの強さ</label>
+        <span id="noiseVolumeValue" class="noise-volume-value">65%</span>
+      </div>
+      <input id="noiseVolume" type="range" min="0" max="100" step="1" value="65" aria-label="レコードノイズの強さ" />
+      <div class="noise-volume-caps dim"><span>控えめ</span><span>しっかり</span></div>
+    </div>
 
     <h2 style="margin-top:26px;font-size:16px;font-weight:800">Spotify連携</h2>
     <p id="accountLine" class="dim" style="margin-top:8px"></p>
@@ -691,6 +713,10 @@ var displayContext = Store.json("display-context"); // 左上に出す文脈 {ur
 var expectedSelection = null; // このアプリで選んだ文脈。Spotify側の反映待ち・古い文脈で上書きしないための控え
 var recordOnly = false;
 var vinylNoiseOn = Store.get("vinyl-noise") === "1";
+var vinylNoiseVolume = (function () {
+  var v = parseInt(Store.get("vinyl-noise-volume"), 10);
+  return isFinite(v) ? Math.max(0, Math.min(100, v)) : 65;
+})();
 var pending = Store.json("pending"); // {id, label, intent}
 if (pending && Date.now() - pending.id > 15 * 60 * 1000) { pending = null; Store.setJson("pending", null); }
 var guideDismissed = false;
@@ -2707,9 +2733,23 @@ function setRecordOnly(on) {
 
 /* ---------------- レコードノイズ ----------------
    Spotify側の音自体は変えられないため、このアプリ側でWebAudio生成の
-   パチパチ音＋サーフェスノイズを再生中だけ小さく重ねる。
-   停止・非表示・オフでは止まる。設定は保存する。 */
-var noiseCtx = null, noiseMaster = null, noiseTimer = 0, noiseLastShould = null;
+   音を再生中だけ重ねる。構成は3層:
+   1) 帯域を絞ったサーフェスヒス（ザラザラの土台）
+   2) 細かい粒を焼き込んだループ＋ランダムなパチパチ音
+   3) 低いうなり（ランブル）。33回転に合わせた緩い swell 付き
+   旧版はピンク寄りノイズを320Hzで切って gain 0.07 で敷いていたため
+   実効 -55dB 程度しかなく曲に完全に埋もれた。今回はヒス＋粒で
+   合計 -31dB 前後（デフォルト強さ65%）まで上げ、ポップも頻度・
+   音量とも増やした。強さは設定シートのスライダーで調整でき保存する。
+   停止・非表示・オフでは止まる。オンにした直後とスライダー操作時は
+   曲が止まっていても短く試聴できるようプレビューを鳴らす。 */
+var noiseCtx = null, noiseMaster = null, noiseVolGain = null;
+var noiseTimer = 0, noiseLastShould = null;
+var noisePreviewUntil = 0, noisePreviewTimer = 0;
+function noiseVolumeValue() {
+  // スライダー 0-100 を聴感に近いカーブでゲインへ。65% で約0.89、100% で1.7
+  return Math.pow(vinylNoiseVolume / 100, 1.5) * 1.7;
+}
 function syncNoiseButtons() {
   var b = $("noiseBtn");
   if (b) {
@@ -2724,56 +2764,142 @@ function syncNoiseButtons() {
     var state = t.querySelector(".toggle-state");
     if (state) state.textContent = vinylNoiseOn ? "ON" : "OFF";
   }
+  var slider = $("noiseVolume"), label = $("noiseVolumeValue"), box = $("noiseVolumeBox");
+  if (slider && Number(slider.value) !== vinylNoiseVolume) slider.value = String(vinylNoiseVolume);
+  if (label) label.textContent = vinylNoiseVolume + "%";
+  if (box) box.classList.toggle("off", !vinylNoiseOn);
+}
+function resumeNoiseCtx() {
+  // iOSでは suspended のほか interrupted でも止まる。running 以外は起こし直す
+  if (noiseCtx && noiseCtx.state !== "running") {
+    try {
+      var p = noiseCtx.resume();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+}
+function makeNoiseBuffer(seconds, fill) {
+  var len = Math.floor(noiseCtx.sampleRate * seconds);
+  var buffer = noiseCtx.createBuffer(2, len, noiseCtx.sampleRate);
+  for (var ch = 0; ch < 2; ch++) fill(buffer.getChannelData(ch), len);
+  return buffer;
+}
+function loopSource(buffer) {
+  var src = noiseCtx.createBufferSource();
+  src.buffer = buffer; src.loop = true;
+  return src;
+}
+function filterNode(type, freq, q) {
+  var f = noiseCtx.createBiquadFilter();
+  f.type = type; f.frequency.value = freq;
+  if (q) f.Q.value = q;
+  return f;
+}
+function gainNode(value) {
+  var g = noiseCtx.createGain();
+  g.gain.value = value;
+  return g;
 }
 function ensureNoiseCtx() {
-  if (noiseCtx) {
-    if (noiseCtx.state === "suspended") noiseCtx.resume().catch(function () {});
-    return true;
-  }
+  if (noiseCtx) { resumeNoiseCtx(); return true; }
   var AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
   try { noiseCtx = new AC(); } catch (e) { return false; }
-  noiseMaster = noiseCtx.createGain();
-  noiseMaster.gain.value = 0;
-  var soften = noiseCtx.createBiquadFilter();
-  soften.type = "lowpass"; soften.frequency.value = 6800;
-  noiseMaster.connect(soften); soften.connect(noiseCtx.destination);
-  // サーフェスノイズ: ピンク寄りのノイズをループし、帯域を絞って小さく敷く
-  var seconds = 3, len = noiseCtx.sampleRate * seconds;
-  var buffer = noiseCtx.createBuffer(2, len, noiseCtx.sampleRate);
-  for (var ch = 0; ch < 2; ch++) {
-    var data = buffer.getChannelData(ch), last = 0;
+  // iOSのロック解除: ユーザー操作の中で無音バッファを1回鳴らしておく
+  try {
+    var unlock = noiseCtx.createBufferSource();
+    unlock.buffer = noiseCtx.createBuffer(1, Math.floor(noiseCtx.sampleRate * 0.05), noiseCtx.sampleRate);
+    unlock.connect(noiseCtx.destination);
+    unlock.start(0);
+  } catch (e) {}
+  resumeNoiseCtx();
+
+  noiseMaster = gainNode(0); // フェード用
+  noiseVolGain = gainNode(noiseVolumeValue()); // スライダー用
+  var comp = noiseCtx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 24; comp.ratio.value = 6;
+  comp.attack.value = 0.003; comp.release.value = 0.24;
+  var soften = filterNode("lowpass", 9500);
+  noiseMaster.connect(noiseVolGain);
+  noiseVolGain.connect(comp); comp.connect(soften); soften.connect(noiseCtx.destination);
+
+  // 33回転（約0.55Hz）の swell。ヒスとうなりの音量を緩く揺らす
+  var lfo = noiseCtx.createOscillator();
+  lfo.type = "sine"; lfo.frequency.value = 0.55;
+  lfo.start();
+
+  // 1) サーフェスヒス: 白色ノイズを2帯域に分けて敷く。
+  //    高域側がザラザラ感、中域側がスマホのスピーカーでも聞こえる胴体
+  var hissBuffer = makeNoiseBuffer(3, function (data, len) {
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  });
+  var hissSrc = loopSource(hissBuffer);
+  var hissHp = filterNode("highpass", 1400), hissLp = filterNode("lowpass", 7800);
+  var hissGain = gainNode(0.07);
+  hissSrc.connect(hissHp); hissHp.connect(hissLp); hissLp.connect(hissGain);
+  hissGain.connect(noiseMaster);
+  var bodyHp = filterNode("highpass", 350), bodyLp = filterNode("lowpass", 2400);
+  var bodyGain = gainNode(0.035);
+  hissSrc.connect(bodyHp); bodyHp.connect(bodyLp); bodyLp.connect(bodyGain);
+  bodyGain.connect(noiseMaster);
+  var hissLfo = gainNode(0.012);
+  lfo.connect(hissLfo); hissLfo.connect(hissGain.gain);
+  hissSrc.start();
+
+  // 2) 粒: 細かいパチッという粒を毎秒90個ほど焼き込んだループ。
+  //    これが連続した「ザラザラ」の正体になる
+  var grainBuffer = makeNoiseBuffer(4, function (data, len) {
+    var bursts = 360;
+    for (var n = 0; n < bursts; n++) {
+      var pos = Math.floor(Math.random() * (len - 200));
+      var blen = 20 + Math.floor(Math.random() * 140);
+      var amp = Math.pow(Math.random(), 2) * 0.5 * (Math.random() < 0.5 ? -1 : 1);
+      for (var i = 0; i < blen; i++) {
+        data[pos + i] += amp * (Math.random() * 2 - 1) * Math.exp(-i / (blen / 3));
+      }
+    }
+  });
+  var grainSrc = loopSource(grainBuffer);
+  var grainHp = filterNode("highpass", 700), grainLp = filterNode("lowpass", 6500);
+  var grainGain = gainNode(1.0);
+  grainSrc.connect(grainHp); grainHp.connect(grainLp); grainLp.connect(grainGain);
+  grainGain.connect(noiseMaster);
+  grainSrc.start();
+
+  // 3) 低いうなり: ブラウンノイズを200Hz以下に絞る。ヘッドホンで効く層
+  var rumbleBuffer = makeNoiseBuffer(4, function (data, len) {
+    var last = 0;
     for (var i = 0; i < len; i++) {
       var white = Math.random() * 2 - 1;
       last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 2.4 + white * 0.07;
+      data[i] = last * 3.2;
     }
-  }
-  var src = noiseCtx.createBufferSource();
-  src.buffer = buffer; src.loop = true;
-  var hp = noiseCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 320;
-  var lp = noiseCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 4200;
-  var surfaceGain = noiseCtx.createGain(); surfaceGain.gain.value = 0.07;
-  src.connect(hp); hp.connect(lp); lp.connect(surfaceGain); surfaceGain.connect(noiseMaster);
-  src.start();
+  });
+  var rumbleSrc = loopSource(rumbleBuffer);
+  var rumbleLp = filterNode("lowpass", 200);
+  var rumbleGain = gainNode(0.22);
+  rumbleSrc.connect(rumbleLp); rumbleLp.connect(rumbleGain);
+  rumbleGain.connect(noiseMaster);
+  var rumbleLfo = gainNode(0.07);
+  lfo.connect(rumbleLfo); rumbleLfo.connect(rumbleGain.gain);
+  rumbleSrc.start();
+
   noiseLastShould = null;
   updateVinylNoise();
   return true;
 }
 function vinylPop(strength) {
   if (!noiseCtx || !noiseMaster) return;
-  var dur = 0.025 + Math.random() * 0.05;
+  var dur = 0.006 + Math.random() * 0.026;
   var len = Math.max(1, Math.floor(noiseCtx.sampleRate * dur));
   var buffer = noiseCtx.createBuffer(1, len, noiseCtx.sampleRate);
   var data = buffer.getChannelData(0);
   for (var i = 0; i < len; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.6);
   }
   var src = noiseCtx.createBufferSource(); src.buffer = buffer;
-  var bp = noiseCtx.createBiquadFilter();
-  bp.type = "bandpass"; bp.frequency.value = 1600 + Math.random() * 3600; bp.Q.value = 0.8;
-  var g = noiseCtx.createGain();
-  g.gain.value = strength || (0.03 + Math.random() * 0.07);
+  var bp = filterNode("bandpass", 700 * Math.pow(6.8, Math.random()), 0.6 + Math.random() * 0.7);
+  var g = gainNode(strength || (0.05 + Math.pow(Math.random(), 2.2) * 0.3));
   src.connect(bp); bp.connect(g); g.connect(noiseMaster);
   src.start();
 }
@@ -2782,35 +2908,66 @@ function scheduleCrackles() {
   if (noiseLastShould !== true) return;
   noiseTimer = setTimeout(function () {
     if (noiseLastShould === true && !document.hidden) {
-      vinylPop();
-      if (Math.random() < 0.22) setTimeout(function () { vinylPop(); }, 40 + Math.random() * 130);
+      if (Math.random() < 0.04) vinylPop(0.45 + Math.random() * 0.25); // たまに大きいパチッ
+      else vinylPop();
+      var r = Math.random();
+      if (r < 0.06) {
+        // 傷をなぞるような連続クラックル
+        var count = 3 + Math.floor(Math.random() * 4);
+        for (var i = 0; i < count; i++) {
+          setTimeout(function () { vinylPop(); }, 20 + Math.random() * 130);
+        }
+      } else if (r < 0.34) {
+        setTimeout(function () { vinylPop(); }, 35 + Math.random() * 110);
+      }
     }
     scheduleCrackles();
-  }, 140 + Math.random() * 1500);
+  }, 50 + Math.pow(Math.random(), 1.6) * 520);
 }
 function updateVinylNoise() {
-  var should = vinylNoiseOn && effectivePlaying() && !document.hidden;
+  var should = vinylNoiseOn && (effectivePlaying() || Date.now() < noisePreviewUntil) && !document.hidden;
   if (!noiseCtx) { noiseLastShould = should; return; }
-  if (should && noiseCtx.state === "suspended") noiseCtx.resume().catch(function () {});
+  if (should) resumeNoiseCtx();
   if (should === noiseLastShould) return;
   noiseLastShould = should;
   var t = noiseCtx.currentTime;
   noiseMaster.gain.cancelScheduledValues(t);
-  noiseMaster.gain.setTargetAtTime(should ? 1 : 0, t, should ? 0.4 : 0.12);
+  noiseMaster.gain.setTargetAtTime(should ? 1 : 0, t, should ? 0.25 : 0.1);
   if (should) scheduleCrackles();
   else clearTimeout(noiseTimer);
+}
+function previewVinylNoise(ms) {
+  noisePreviewUntil = Date.now() + ms;
+  clearTimeout(noisePreviewTimer);
+  noisePreviewTimer = setTimeout(updateVinylNoise, ms + 40);
+  updateVinylNoise();
 }
 function setVinylNoise(on) {
   vinylNoiseOn = !!on;
   Store.set("vinyl-noise", vinylNoiseOn ? "1" : "0");
   if (vinylNoiseOn) ensureNoiseCtx(); // トグル操作自体がユーザー操作なのでここで起こせる
+  else noisePreviewUntil = 0;
   syncNoiseButtons();
-  updateVinylNoise();
-  if (vinylNoiseOn && effectivePlaying()) {
-    // 針を落とした感じに、最初だけ少しパチッと
-    setTimeout(function () { vinylPop(0.07); }, 60);
-    setTimeout(function () { vinylPop(0.04); }, 220);
+  if (vinylNoiseOn) {
+    // 曲が止まっていても「鳴っている」ことが分かるよう短く試聴させる
+    previewVinylNoise(1600);
+    setTimeout(function () { vinylPop(0.3); }, 60);
+    setTimeout(function () { vinylPop(0.18); }, 240);
+    setTimeout(function () { vinylPop(0.22); }, 520);
+  } else {
+    updateVinylNoise();
   }
+}
+function setVinylNoiseVolume(value) {
+  vinylNoiseVolume = Math.max(0, Math.min(100, Math.round(value) || 0));
+  Store.set("vinyl-noise-volume", String(vinylNoiseVolume));
+  syncNoiseButtons();
+  if (!vinylNoiseOn) return;
+  ensureNoiseCtx(); // スライダー操作もユーザー操作。iOSでここでも起こす
+  if (noiseCtx && noiseVolGain) {
+    noiseVolGain.gain.setTargetAtTime(noiseVolumeValue(), noiseCtx.currentTime, 0.03);
+  }
+  previewVinylNoise(1400);
 }
 
 /* ---------------- init ---------------- */
@@ -2827,6 +2984,7 @@ function init() {
   $("fsBtn").addEventListener("click", function () { setRecordOnly(!recordOnly); });
   $("noiseBtn").addEventListener("click", function () { setVinylNoise(!vinylNoiseOn); });
   $("noiseToggle").addEventListener("click", function () { setVinylNoise(!vinylNoiseOn); });
+  $("noiseVolume").addEventListener("input", function (e) { setVinylNoiseVolume(Number(e.target.value)); });
   syncNoiseButtons();
   // レコードだけ表示中は背景タップで戻る。盤面（再生/停止）と針（ドラッグ）、
   // ボタン類のタップでは戻らないので操作が競合しない
@@ -2835,9 +2993,12 @@ function init() {
     if (e.target.closest && e.target.closest("#discBtn, #grip, button, a")) return;
     setRecordOnly(false);
   });
-  // 設定がONのまま開き直した場合は、最初の操作でAudioContextを起こす
-  document.addEventListener("pointerdown", function () {
-    if (vinylNoiseOn) { ensureNoiseCtx(); updateVinylNoise(); }
+  // 設定がONのまま開き直した場合や、iOSに止められた場合は、
+  // ユーザー操作のたびにAudioContextを起こし直す（resumeは操作の中でないと効かない）
+  ["pointerdown", "touchend", "keydown"].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (vinylNoiseOn) { ensureNoiseCtx(); updateVinylNoise(); }
+    }, { passive: true });
   });
   $("shuffleBtn").addEventListener("click", toggleShuffle);
   $("prevBtn").addEventListener("click", function () { skipNeighbor(-1); });
