@@ -208,11 +208,11 @@
   .chip-row { margin-top: 12px; display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; }
   .chip { border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 700; color: #fff; min-height: 36px; }
   .chip.selected { background: rgba(255,255,255,0.92); color: #111; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); }
-  #searchInput {
+  #searchInput, #artistSearchInput {
     margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 999px; padding: 10px 16px;
     font-size: 16px; color: #fff; outline: none;
   }
-  #searchInput::placeholder { color: rgba(255,255,255,0.55); }
+  #searchInput::placeholder, #artistSearchInput::placeholder { color: rgba(255,255,255,0.55); }
   .scroll-area { margin-top: 16px; min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-bottom: 12px; -webkit-overflow-scrolling: touch; }
   .section-title { margin-bottom: 10px; font-size: 14px; font-weight: 800; letter-spacing: 0.02em; }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; row-gap: 20px; }
@@ -473,6 +473,7 @@
             <button type="button" class="chip glass-soft" data-btab="search" role="tab" aria-selected="false">検索</button>
           </div>
           <input id="searchInput" class="glass-soft" type="search" aria-label="曲・アーティスト・アルバム・プレイリストを検索" placeholder="曲名・アーティスト名（入力するとすぐ検索）" style="display:none" autocomplete="off" />
+          <input id="artistSearchInput" class="glass-soft" type="search" aria-label="アーティスト名で検索" placeholder="アーティスト名で検索（入力すると候補が出ます）" style="display:none" autocomplete="off" />
           <div id="browseScroll" class="scroll-area no-scrollbar"></div>
         </div>
         <div id="detailView"></div>
@@ -1601,8 +1602,10 @@ function contextFirstUrl(uri) {
   var m = uri.match(/^spotify:(playlist|album):([A-Za-z0-9]+)$/);
   if (!m) return null;
   if (m[1] === "playlist") {
-    return "/playlists/" + m[2] + "/tracks?limit=100&fields="
-      + encodeURIComponent("items(track(uri,name,type,duration_ms,explicit,artists(id,name,uri),album(images))),next,total");
+    // 2026年2月の仕様変更で /playlists/{id}/tracks は廃止され /items に改名された
+    // （応答も items[].track → items[].item）。旧エンドポイントは403になる。
+    return "/playlists/" + m[2] + "/items?limit=100&fields="
+      + encodeURIComponent("items(item(uri,name,type,duration_ms,explicit,artists(id,name,uri),album(images))),next,total");
   }
   return "/albums/" + m[2] + "/tracks?limit=50";
 }
@@ -1611,17 +1614,30 @@ function fetchContextPage(uri) {
   if (!entry) entry = contextCache[uri] = { tracks: [], nextUrl: contextFirstUrl(uri), complete: false, albumImg: null };
   if (entry.complete || !entry.nextUrl) { entry.complete = true; return Promise.resolve(entry); }
   var url = entry.nextUrl;
-  return api(url).then(function (res) {
-    if (!isOk(res) || !res.json) { entry.complete = true; entry.nextUrl = null; entry.failed = true; return entry; }
-    var items = res.json.items || [];
-    items.forEach(function (it) {
-      var t = trackFromApi(it.track || it, entry.albumImg);
-      if (t) entry.tracks.push(t);
+  function attempt(u, allowFallback) {
+    return api(u).then(function (res) {
+      if (!isOk(res) || !res.json) {
+        // fields指定の形が弾かれた場合は、fieldsなしで同じページを取り直す
+        if (allowFallback && u.indexOf("fields=") !== -1) {
+          return attempt(u.replace(/([?&])fields=[^&]*&?/, "$1").replace(/[?&]$/, ""), false);
+        }
+        entry.complete = true; entry.nextUrl = null; entry.failed = true;
+        entry.failedUrl = u;
+        entry.errorStatus = res ? res.status : 0;
+        entry.errorText = apiErrorText(res);
+        return entry;
+      }
+      var items = res.json.items || [];
+      items.forEach(function (it) {
+        var t = trackFromApi(it.item || it.track || it, entry.albumImg);
+        if (t) entry.tracks.push(t);
+      });
+      entry.nextUrl = res.json.next || null;
+      if (!entry.nextUrl) entry.complete = true;
+      return entry;
     });
-    entry.nextUrl = res.json.next || null;
-    if (!entry.nextUrl) entry.complete = true;
-    return entry;
-  });
+  }
+  return attempt(url, true);
 }
 // minCount件そろうまで（complete指定時は全部）ページを読み進める
 function ensureContextTracks(uri, minCount, complete) {
@@ -1745,10 +1761,10 @@ function loadLibrary(tab) {
   if (tab === "artists") {
     promise = fetchFollowedArtists().then(function (r) {
       if (r.status === 403 && !r.items.length) {
-        return [{ title: "", items: [], html: '<p class="empty-msg dim" style="line-height:1.7">フォロー中のアーティストを表示するには追加の許可が要ります。<br>右上の設定アイコンから「ログインし直す」で再ログインして許可してください。<br>検索タブからは今のままでもアーティストを探せます。</p>' }];
+        return [{ title: "", items: [], html: '<p class="empty-msg dim" style="line-height:1.7">フォロー中のアーティストを表示するには追加の許可が要ります。<br>右上の設定アイコンから「ログインし直す」で再ログインして許可してください。<br>上の検索欄からは今のままでもアーティストを探せます。</p>' }];
       }
       if (!r.items.length) {
-        return [{ title: "", items: [], html: '<p class="empty-msg dim" style="line-height:1.7">フォロー中のアーティストがいませんでした。<br>検索タブからアーティストを探せます。</p>' }];
+        return [{ title: "", items: [], html: '<p class="empty-msg dim" style="line-height:1.7">フォロー中のアーティストがいませんでした。<br>上の検索欄からアーティストを探せます。</p>' }];
       }
       return [{ title: "フォロー中", items: r.items.map(artistItem).filter(Boolean) }];
     });
@@ -1781,11 +1797,11 @@ function fillMissingCovers(items) {
     else {
       var m = item.uri.match(/^spotify:playlist:([A-Za-z0-9]+)$/);
       if (!m) { worker(); return; }
-      url = "/playlists/" + m[1] + "/tracks?limit=1&fields=" + encodeURIComponent("items(track(album(images)))");
+      url = "/playlists/" + m[1] + "/items?limit=1&fields=" + encodeURIComponent("items(item(album(images)))");
     }
     api(url).then(function (res) {
       var first = res.json && res.json.items && res.json.items[0];
-      var track = first && (first.track || first);
+      var track = first && (first.item || first.track || first);
       var img = track && track.album && track.album.images && track.album.images[0] ? track.album.images[0].url : null;
       if (img) {
         item.img = img;
@@ -1818,6 +1834,19 @@ function loadSearch(query) {
     ];
   });
 }
+var artistSearchSeq = 0;
+function loadArtistSearch(query) {
+  var seq = ++artistSearchSeq;
+  $("searching").style.display = "block";
+  var url = "/search?q=" + encodeURIComponent(query) + "&type=artist&limit=10&market=from_token";
+  return api(url).then(function (res) {
+    if (seq !== artistSearchSeq) return null;
+    $("searching").style.display = "none";
+    if (!isOk(res) || !res.json) return null;
+    var items = ((res.json.artists && res.json.artists.items) || []).filter(Boolean).map(artistItem).filter(Boolean);
+    return [{ title: "検索結果", items: items }];
+  });
+}
 function renderBrowse() {
   var scroll = $("browseScroll");
   if (!tokens) {
@@ -1834,6 +1863,22 @@ function renderBrowse() {
       scroll.innerHTML = html || '<p class="empty-msg dim">見つかりませんでした。</p>';
     });
     return;
+  }
+  if (browseTab === "artists") {
+    var aq = $("artistSearchInput").value.trim();
+    if (aq) {
+      loadArtistSearch(aq).then(function (sections) {
+        if (browseTab !== "artists") return;
+        if ($("artistSearchInput").value.trim() !== aq) return;
+        if (!sections) { scroll.innerHTML = '<p class="empty-msg dim">取得できませんでした。少し待って入力し直してください。</p>'; return; }
+        registerItems(sections);
+        var ahtml = sectionsHtml(sections);
+        scroll.innerHTML = ahtml || '<p class="empty-msg dim">見つかりませんでした。</p>';
+      });
+      return;
+    }
+    artistSearchSeq++; // 入力を消したら、飛んでいる候補検索の結果を捨てる
+    $("searching").style.display = "none";
   }
   var cached = libraryCache[browseTab];
   if (!cached) scroll.innerHTML = skeletonHtml();
@@ -1894,6 +1939,16 @@ function trackRowHtml(track, index, source) {
     + (track.duration ? '<span class="dur dim shadow-text">' + fmt(track.duration) + "</span>" : "")
     + "</button></li>";
 }
+function bindDetailRetry(body, entry) {
+  var btn = body.querySelector("#detailRetryBtn");
+  if (!btn || !entry) return;
+  btn.addEventListener("click", function () {
+    btn.disabled = true; btn.textContent = "読み込み中…";
+    entry.failed = false; entry.complete = false;
+    entry.nextUrl = entry.failedUrl || contextFirstUrl(openItem.uri);
+    fetchContextPage(openItem.uri).then(function () { renderDetailTracks(); });
+  });
+}
 function renderDetailTracks() {
   var body = $("detailBody");
   if (!body || !openItem) return;
@@ -1910,9 +1965,21 @@ function renderDetailTracks() {
     return;
   }
   if (!entry.tracks.length) {
-    body.innerHTML = entry.failed
-      ? '<p class="empty-msg dim">曲一覧を取得できませんでした。上の再生ボタンからそのまま聴けます。</p>'
-      : '<p class="empty-msg dim">この中には曲がありませんでした。</p>';
+    if (!entry.failed) {
+      body.innerHTML = '<p class="empty-msg dim">この中には曲がありませんでした。</p>';
+      return;
+    }
+    var isPlaylist = openItem.uri.indexOf("spotify:playlist:") === 0;
+    var restricted = isPlaylist && (entry.errorStatus === 403 || entry.errorStatus === 404);
+    body.innerHTML = '<p class="empty-msg dim" style="line-height:1.7">'
+      + (restricted
+        ? "このプレイリストはSpotify側の制限で曲一覧を取得できませんでした（" + esc(entry.errorText || ("HTTP " + entry.errorStatus)) + "）。<br>"
+          + "Spotify公式・編集プレイリストなど、個人用アプリからは中身を読めないプレイリストではこうなります。<br>"
+          + "上の再生ボタンからそのまま聴けます。"
+        : "曲一覧を取得できませんでした（" + esc(entry.errorText || "通信エラー") + "）。<br>上の再生ボタンからそのまま聴けます。")
+      + "</p>"
+      + '<button id="detailRetryBtn" type="button" class="more-btn glass-soft" aria-label="曲一覧をもう一度取得する">もう一度取得する</button>';
+    bindDetailRetry(body, entry);
     return;
   }
   var terms = detailFilter.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1932,7 +1999,12 @@ function renderDetailTracks() {
   }
   body.innerHTML = loadingNote
     + "<ol style=\"list-style:none\">" + shown.map(function (x) { return trackRowHtml(x.track, x.index); }).join("") + "</ol>"
+    + (entry.failed
+      ? '<p class="dim" style="padding:12px 8px 0;font-size:12px;font-weight:700;line-height:1.7">続きを取得できませんでした（' + esc(entry.errorText || "通信エラー") + "）。表示中の曲はそのまま聴けます。</p>"
+        + '<button id="detailRetryBtn" type="button" class="more-btn glass-soft" aria-label="続きをもう一度取得する">続きをもう一度取得する</button>'
+      : "")
     + (!entry.complete && !detailFilter ? '<button id="moreBtn" type="button" class="more-btn glass-soft" aria-label="もっと曲を表示">もっと表示</button>' : "");
+  bindDetailRetry(body, entry);
   var more = $("moreBtn");
   if (more) more.addEventListener("click", function () {
     more.disabled = true; more.textContent = "読み込み中…";
@@ -1959,7 +2031,7 @@ function loadArtistData(item) {
   entry = artistCache[item.uri] = {
     top: null, albums: null, loaded: false, loading: true,
     liked: null, likedLoaded: false, likedError: "",
-    topLabel: "人気曲", topNote: "", topError: "", albumsError: ""
+    topLabel: "人気曲", topError: "", albumsError: ""
   };
   var id = item.uri.split(":")[2];
   function isOwnTrack(t) {
@@ -2026,7 +2098,6 @@ function loadArtistData(item) {
           if (matched.length) {
             entry.top = dedupeTracks(matched.map(function (t) { return trackFromApi(t); })).slice(0, 10);
             entry.topLabel = "このアーティストの曲";
-            entry.topNote = "人気曲リストはSpotify側の制限で取得できないため（" + topErr + "）、検索で見つかった曲を表示しています。";
             return null;
           }
           searchErr = "該当する曲なし";
@@ -2095,7 +2166,6 @@ function loadArtistData(item) {
       entry.top = dedupeTracks((own.length ? own : items).map(function (t) { return trackFromApi(t, album.img); }));
       if (entry.top.length) {
         entry.topLabel = "このアーティストの曲";
-        entry.topNote = "人気曲リストはSpotify側の制限で取得できないため、アルバム「" + album.title + "」の曲を表示しています。";
         entry.topError = "";
       }
     });
@@ -2144,7 +2214,6 @@ function renderArtistBody() {
   }
   if (entry.top && entry.top.length) {
     html += '<h3 class="section-title dim shadow-text">' + esc(entry.topLabel || "人気曲") + "</h3>"
-      + (entry.topNote ? '<p class="dim shadow-text" ' + noteStyle + ">" + esc(entry.topNote) + "</p>" : "")
       + '<ol style="list-style:none;margin-bottom:28px">'
       + entry.top.map(function (t, i) { return trackRowHtml(t, i, "top"); }).join("") + "</ol>";
   } else if (entry.topError) {
@@ -2431,6 +2500,7 @@ function init() {
         x.setAttribute("aria-selected", String(sel));
       });
       $("searchInput").style.display = browseTab === "search" ? "block" : "none";
+      $("artistSearchInput").style.display = browseTab === "artists" ? "block" : "none";
       if (browseTab === "search") $("searchInput").focus();
       renderBrowse();
     });
@@ -2439,6 +2509,13 @@ function init() {
   $("searchInput").addEventListener("input", function () {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(renderBrowse, 380);
+  });
+  var artistSearchTimer = 0;
+  $("artistSearchInput").addEventListener("input", function () {
+    clearTimeout(artistSearchTimer);
+    artistSearchTimer = setTimeout(function () {
+      if (browseTab === "artists") renderBrowse();
+    }, 320);
   });
   $("browseScroll").addEventListener("click", function (e) {
     var tile = e.target.closest("[data-tile]");
