@@ -648,8 +648,8 @@
 "use strict";
 /* ============================================================
    レコードプレーヤー個人用 — Spotify Web API 直接連携 (PKCE)
-   キューには一切触らない。曲が変わるのはユーザーの操作か、
-   Spotify側の自然な曲送りだけ。
+   キューには一切触らない。シャッフルONの間はNEXTでも自然終了でも
+   現在の文脈の中からランダムに次の曲を選ぶ。
    ============================================================ */
 var $ = function (id) { return document.getElementById(id); };
 /* 外部ホスティング（GitHub Pages等）に単一HTMLとして置く前提。
@@ -703,6 +703,19 @@ var clientId = Store.get("client-id") || "";
 var tokens = Store.json("tokens"); // {access, refresh, expiresAt}
 var me = null; // {name, product}
 var playback = null; // {playing, track:{uri,name,artists,img,duration,explicit}, progressMs, shuffle, contextUri, deviceName}
+/* シャッフルはアプリ側を正とする。Spotifyは context_uri/uris 指定で再生を
+   始めるたび shuffle_state を false に戻すことがあり、それをポーリングで
+   取り込むと「1回だけシャッフル」になる。Spotify側へは再生開始のたびに
+   再適用し、自然終了でもランダムに進むようにする。 */
+var shuffleOn = (function () { var v = Store.get("shuffle-on"); return v === "1" ? true : v === "0" ? false : null; })();
+var spotifyShuffleState = null; // 直近ポーリングで見たSpotify側の値
+var shuffleTouchedThisSession = false;
+var appLoadedAt = Date.now();
+var lastOwnPlayAt = 0; // このアプリで再生を始めた時刻（解除の検出用）
+var lastTrackChangeAt = 0;
+var shuffleSyncAt = 0;
+var lastShufflePick = null; // {uri, at} 直近のランダム選曲（即時リピート回避）
+var randomAdvanceInFlight = false;
 var override = null; // {playing, at}
 var frozenMs = null;
 var anchor = { progress: 0, at: Date.now() };
@@ -758,7 +771,7 @@ var detailLoadingAll = false;
   var snap = Store.json("last-playback");
   if (snap && snap.track && snap.track.uri) {
     playback = {
-      playing: false, progressMs: snap.progressMs || 0, shuffle: !!snap.shuffle,
+      playing: false, progressMs: snap.progressMs || 0, shuffle: shuffleOn !== null ? shuffleOn : !!snap.shuffle,
       contextUri: snap.contextUri || null, deviceName: snap.deviceName || null, track: snap.track
     };
     frozenMs = playback.progressMs;
@@ -771,6 +784,72 @@ if (!displayContext && listContext && listContext.uri) {
     trackUri: playback && playback.track ? playback.track.uri : null };
 }
 function effectivePlaying() { return override ? override.playing : !!(playback && playback.playing); }
+function effectiveShuffle() { return shuffleOn !== null ? shuffleOn : !!(playback && playback.shuffle); }
+function setShuffleOn(v) {
+  shuffleOn = !!v;
+  Store.set("shuffle-on", shuffleOn ? "1" : "0");
+  if (playback) playback.shuffle = shuffleOn;
+}
+function syncShuffleToSpotify(force) {
+  if (!tokens || shuffleOn === null) return Promise.resolve(false);
+  var now = Date.now();
+  if (!force && now - shuffleSyncAt < 8000) return Promise.resolve(false);
+  shuffleSyncAt = now;
+  var want = shuffleOn;
+  return api("/me/player/shuffle?state=" + want, { method: "PUT" }).then(function (res) {
+    if (isOk(res) && shuffleOn === want) spotifyShuffleState = want;
+    return isOk(res);
+  });
+}
+function reassertShuffleAfterPlay() {
+  lastOwnPlayAt = Date.now();
+  if (shuffleOn === null) return;
+  syncShuffleToSpotify(true);
+  // 再生開始の反映が遅れて、解除が後から来る場合の保険
+  setTimeout(function () { syncShuffleToSpotify(true); }, 1400);
+}
+function handleSpotifyShuffleState(state, prevUri, uri) {
+  spotifyShuffleState = state;
+  if (shuffleOn === null) { setShuffleOn(state); return; }
+  if (state === shuffleOn) return;
+  var now = Date.now();
+  var trackChanged = !!(prevUri && uri && prevUri !== uri);
+  if (trackChanged) lastTrackChangeAt = now;
+  // 曲送り・再生開始直後の不一致はSpotify側の解除とみなし、アプリ側を再適用する。
+  // 開いた直後も保存した状態を正とし、前回のシャッフルを勝手に消さない。
+  if (trackChanged || now - lastOwnPlayAt < 15000 || now - lastTrackChangeAt < 15000
+      || (!shuffleTouchedThisSession && lastOwnPlayAt === 0 && now - appLoadedAt < 20000)) {
+    syncShuffleToSpotify(false);
+    return;
+  }
+  // 同じ曲が長く鳴っている間の不一致は、Spotify側で切り替えたものとして取り込む
+  setShuffleOn(state);
+}
+function shuffledUrisStartingWith(startUri, tracks) {
+  var seen = {}, others = [];
+  (tracks || []).forEach(function (t) {
+    if (t && t.uri && t.uri !== startUri && !seen[t.uri]) { seen[t.uri] = 1; others.push(t.uri); }
+  });
+  for (var i = others.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = others[i]; others[i] = others[j]; others[j] = tmp;
+  }
+  return [startUri].concat(others.slice(0, 99));
+}
+function pickRandomTrack(tracks, currentUri) {
+  var seen = {}, pool = [];
+  // 状態の反映待ちで現在の曲が古いまま連打されても、直前に選んだ曲を繰り返さない
+  var recentPick = lastShufflePick && Date.now() - lastShufflePick.at < 15000
+    && lastShufflePick.uri !== currentUri ? lastShufflePick.uri : null;
+  (tracks || []).forEach(function (t) {
+    if (!t || !t.uri || t.uri === currentUri || t.uri === recentPick || seen[t.uri]) return;
+    seen[t.uri] = 1; pool.push(t);
+  });
+  if (!pool.length) return null;
+  var pick = pool[Math.floor(Math.random() * pool.length)];
+  lastShufflePick = { uri: pick.uri, at: Date.now() };
+  return pick;
+}
 function listContextUri() {
   if (listContext && listContext.uri) return listContext.uri;
   if (playback && playback.contextUri && /^spotify:(playlist|album):/.test(playback.contextUri)) return playback.contextUri;
@@ -897,7 +976,7 @@ function saveSnapshot() {
     contextUri: listContextUri(),
     displayContext: displayContext,
     deviceName: playback.deviceName || null,
-    shuffle: !!playback.shuffle,
+    shuffle: effectiveShuffle(),
     at: Date.now()
   });
 }
@@ -1169,7 +1248,7 @@ function renderPlayer() {
   $("playBtn").innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
   $("playBtn").setAttribute("aria-label", playing ? "一時停止" : "再生");
   $("playCap").textContent = playing ? "PAUSE" : "PLAY";
-  var shuffle = !!(playback && playback.shuffle);
+  var shuffle = effectiveShuffle();
   $("shuffleBtn").className = "oval" + (shuffle ? " pressed" : "");
   $("shuffleBtn").setAttribute("aria-pressed", String(shuffle));
   $("shuffleIcon").style.opacity = shuffle ? "1" : "0.55";
@@ -1226,6 +1305,31 @@ function scheduleEndSync() {
   if (remaining < 0 || remaining > 10 * 60 * 1000) return;
   endTimers.push(setTimeout(function () { pollPlayer(); }, remaining + 350));
   endTimers.push(setTimeout(function () { pollPlayer(); }, remaining + 2400));
+  if (!effectiveShuffle()) return;
+  var uri = playback.track.uri;
+  // 終わる少し前にSpotify側の状態を確認する。解除されていたら自然終了の
+  // 直前にアプリ側でランダムな次の曲へ送り、ONならSpotify側の自然な
+  // 曲送り自体がランダムなので触らない。
+  if (remaining > 4500) {
+    endTimers.push(setTimeout(function () { pollPlayer(); }, remaining - 4000));
+  }
+  var ctx = listContextUri();
+  if (ctx && (ctx === "liked" || /^spotify:(playlist|album):/.test(ctx)) && remaining > 30000) {
+    endTimers.push(setTimeout(function () { ensureContextTracks(ctx, 0, true); }, remaining - 30000));
+  }
+  endTimers.push(setTimeout(function () { maybeShuffleAdvanceAtEnd(uri); }, Math.max(0, remaining - 700)));
+}
+function maybeShuffleAdvanceAtEnd(uri) {
+  if (!effectiveShuffle() || !playback || !playback.track || playback.track.uri !== uri) return;
+  if (!effectivePlaying()) return;
+  if (spotifyShuffleState === true) return; // Spotify側の自然送りがランダム
+  var duration = playback.track.duration || 0;
+  if (!duration) return;
+  var rawProgress = anchor.progress + (effectivePlaying() ? Date.now() - anchor.at : 0);
+  var remaining = duration - rawProgress;
+  if (remaining > 2500) { scheduleEndSync(); return; } // シーク等で終わりが延びた
+  if (remaining < -3000) { pollPlayer(); return; } // 既に送られている。新しい曲を飛ばさない
+  playRandomFromContext(uri);
 }
 function pollPlayer() {
   if (!tokens) return Promise.resolve();
@@ -1258,15 +1362,18 @@ function pollPlayer() {
         albumUri: item.album ? item.album.uri || null : null,
         duration: item.duration_ms || 0, explicit: !!item.explicit
       } : (playback && playback.track ? playback.track : null);
+      var prevUri = playback && playback.track ? playback.track.uri : null;
       playback = {
         playing: !!j.is_playing,
         progressMs: j.progress_ms || 0,
-        shuffle: !!j.shuffle_state,
+        shuffle: effectiveShuffle(),
         // 文脈なしのとき前の文脈を引き継がない（古いプレイリスト名が残る原因）
         contextUri: j.context ? j.context.uri : null,
         deviceName: j.device ? j.device.name : (playback ? playback.deviceName : null),
         track: track
       };
+      handleSpotifyShuffleState(!!j.shuffle_state, prevUri, track ? track.uri : null);
+      playback.shuffle = effectiveShuffle();
       if (item) reconcileContext(j.context || null, track);
       if (!(override && !override.playing)) anchor = { progress: playback.progressMs, at: Date.now() };
       if (playback.playing && !(override && !override.playing)) frozenMs = null;
@@ -1421,6 +1528,7 @@ function executeIntent(entry) {
       setPending(null);
       deviceCheckMiss = false;
       showNotice("");
+      reassertShuffleAfterPlay();
       setTimeout(pollPlayer, 600);
       setTimeout(pollPlayer, 1800);
     } else {
@@ -1475,9 +1583,11 @@ function playContext(uri, label) {
   if (uri === "liked") {
     listContext = { uri: "liked", name: "Liked Songs" }; Store.setJson("list-context", listContext);
     noteSelection("liked", "Liked Songs", null, null);
-    ensureContextTracks("liked", 100).then(function (tracks) {
+    ensureContextTracks("liked", 100, effectiveShuffle()).then(function (tracks) {
       setNeighborList("Liked Songs", tracks, "liked");
-      var uris = tracks.slice(0, 100).map(function (t) { return t.uri; });
+      var uris = effectiveShuffle() && tracks.length
+        ? shuffledUrisStartingWith(tracks[0].uri, tracks)
+        : tracks.slice(0, 100).map(function (t) { return t.uri; });
       noteSelection("liked", "Liked Songs", uris[0] || null, uris);
       requestPlay({ kind: "uris", uris: uris }, label || "Liked Songs");
     });
@@ -1498,10 +1608,11 @@ function playTrackInContext(contextUri, trackUri, label, contextName) {
   if (contextName && contextUri !== "liked") contextNames[contextUri] = contextName;
   noteSelection(contextUri, name, trackUri, null);
   if (contextUri === "liked") {
-    ensureContextTracks("liked", 0).then(function (tracks) {
+    ensureContextTracks("liked", 0, effectiveShuffle()).then(function (tracks) {
       setNeighborList("Liked Songs", tracks, "liked");
       var idx = tracks.findIndex(function (t) { return t.uri === trackUri; });
-      var uris = idx >= 0 ? tracks.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [trackUri];
+      var uris = idx >= 0 && effectiveShuffle() ? shuffledUrisStartingWith(trackUri, tracks)
+        : idx >= 0 ? tracks.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [trackUri];
       noteSelection("liked", "Liked Songs", trackUri, uris);
       requestPlay({ kind: "trackInContext", contextUri: "liked", trackUri: trackUri, uris: uris }, label);
     });
@@ -1528,11 +1639,54 @@ function skipErrorText(res, dir) {
   }
   return head;
 }
+/* シャッフルONの曲送り。現在の文脈（プレイリスト/アルバム/Liked Songs、
+   アーティストの曲並び等）の中から、現在の曲以外をランダムに選んで再生する。
+   キューには触らない。文脈が特定できなければ false を返し、呼び出し側が
+   Spotifyのnext（シャッフル状態を同期してから）に落とす。 */
+function playRandomFromContext(currentUri) {
+  if (randomAdvanceInFlight) return Promise.resolve(true);
+  var ctx = listContextUri();
+  if (ctx && (ctx === "liked" || /^spotify:(playlist|album):/.test(ctx))) {
+    randomAdvanceInFlight = true;
+    return ensureContextTracks(ctx, 0, true).then(function (tracks) {
+      randomAdvanceInFlight = false;
+      var pick = pickRandomTrack(tracks, currentUri);
+      if (!pick) {
+        // 他の曲はあるが直近の選曲と重なる場合（連打・反映待ち）は、
+        // 同じ曲を繰り返さず既に始まっている曲送りに任せる
+        return tracks.some(function (t) { return t.uri !== currentUri; });
+      }
+      playTrackInContext(ctx, pick.uri, pick.name, listContext ? listContext.name : null);
+      return true;
+    }, function () { randomAdvanceInFlight = false; return false; });
+  }
+  if (neighborList && neighborList.tracks && neighborList.tracks.length > 1
+      && neighborList.tracks.some(function (t) { return t.uri === currentUri; })) {
+    var pick = pickRandomTrack(neighborList.tracks, currentUri);
+    if (!pick) return Promise.resolve(true);
+    if (neighborList.contextUri) {
+      listContext = { uri: neighborList.contextUri, name: neighborList.name };
+      Store.setJson("list-context", listContext);
+    }
+    var uris = shuffledUrisStartingWith(pick.uri, neighborList.tracks);
+    noteSelection(neighborList.contextUri, neighborList.name, pick.uri, uris);
+    requestPlay({ kind: "uris", uris: uris }, pick.name);
+    return Promise.resolve(true);
+  }
+  return Promise.resolve(false);
+}
 function skipNeighbor(dir) {
   if (!tokens) { showSetup(); return; }
   if (!playback || !playback.track) { switchTab("browse"); return; }
   var currentUri = playback.track.uri;
   var ctx = listContextUri();
+  // シャッフルONのNEXTは毎回、文脈の中からランダムに選ぶ
+  if (dir > 0 && effectiveShuffle()) {
+    playRandomFromContext(currentUri).then(function (handled) {
+      if (!handled) viaSpotify(null);
+    });
+    return;
+  }
   // Spotifyのprevious/next APIへ。まずアクティブなデバイス宛て(device_idなし)、
   // ダメなら再生中と分かるデバイス宛てにだけ再試行する。
   // 無関係なデバイス(スマホ等)を勝手に送らないよう、候補は絞る。
@@ -1540,12 +1694,16 @@ function skipNeighbor(dir) {
     var path = dir > 0 ? "/me/player/next" : "/me/player/previous";
     function done() {
       override = { playing: true, at: Date.now() }; frozenMs = null;
+      reassertShuffleAfterPlay();
       preserveSelection(null);
       renderPlayer();
       setTimeout(pollPlayer, 600);
       setTimeout(pollPlayer, 1600);
     }
-    api(path, { method: "POST" }).then(function (res) {
+    // Spotify側のシャッフルが解除されていたら、送る前に同期し直す
+    var preSync = shuffleOn !== null && spotifyShuffleState !== shuffleOn
+      ? syncShuffleToSpotify(true) : Promise.resolve(false);
+    preSync.then(function () { return api(path, { method: "POST" }); }).then(function (res) {
       if (isOk(res)) { done(); return; }
       fetchDevices().then(function (list) {
         var candidates = list.filter(function (d) {
@@ -1568,8 +1726,7 @@ function skipNeighbor(dir) {
   }
   // 1) 最後に選んだリストの並びが分かれば、そこから隣の曲を直接再生する。
   //    キューが選んだ曲から始まっていてSpotify側に「前の曲」が無くても戻れる。
-  if (neighborList && neighborList.tracks && neighborList.tracks.length
-      && !(dir > 0 && playback.shuffle)) {
+  if (neighborList && neighborList.tracks && neighborList.tracks.length) {
     var nIdx = neighborList.tracks.findIndex(function (t) { return t.uri === currentUri; });
     var neighbor = nIdx >= 0 ? neighborList.tracks[nIdx + dir] : null;
     if (neighbor) {
@@ -1590,16 +1747,6 @@ function skipNeighbor(dir) {
     return;
   }
   ensureContextTracks(ctx, 0, true).then(function (tracks) {
-    if (dir > 0 && playback && playback.shuffle && tracks.length > 1) {
-      // シャッフルONのNEXTは文脈（アルバム／プレイリスト）の中から
-      // ランダムに選んで直接再生する。文脈外へは行かない。
-      var pool = tracks.filter(function (t) { return t.uri !== currentUri; });
-      var pick = pool[Math.floor(Math.random() * pool.length)];
-      if (pick) {
-        playTrackInContext(ctx, pick.uri, pick.name, listContext ? listContext.name : null);
-        return;
-      }
-    }
     var idx = tracks.findIndex(function (t) { return t.uri === currentUri; });
     if (idx === -1) { viaSpotify(null); return; }
     var next = tracks[idx + dir];
@@ -1621,18 +1768,13 @@ function skipNeighbor(dir) {
 }
 function toggleShuffle() {
   if (!tokens) { showSetup(); return; }
-  var next = !(playback && playback.shuffle);
-  if (playback) playback.shuffle = next;
+  shuffleTouchedThisSession = true;
+  setShuffleOn(!effectiveShuffle());
   renderPlayer();
-  api("/me/player/shuffle?state=" + next, { method: "PUT" }).then(function (res) {
-    if (!isOk(res)) {
-      if (playback) playback.shuffle = !next;
-      showNotice(res.status === 404 ? "再生先が見つかりません。先に曲を再生してください" : "シャッフルを切り替えられませんでした");
-      renderPlayer();
-    } else {
-      setTimeout(pollPlayer, 600);
-    }
-  });
+  saveSnapshot();
+  // Spotify側への反映はベストエフォート。再生先が無くて失敗しても
+  // アプリ側の状態は保持し、次の再生開始時に再適用する。
+  syncShuffleToSpotify(true).then(function () { setTimeout(pollPlayer, 600); });
 }
 
 /* デバイスが戻ってきたら、覚えている選曲をそのまま再生する */
@@ -2497,7 +2639,8 @@ function bindArtistRows(body, entry) {
     var displayName = list === entry.liked ? openItem.title + "のお気に入り" : openItem.title;
     setNeighborList(displayName, list, openItem.uri);
     var idx = list ? list.findIndex(function (t) { return t.uri === uri; }) : -1;
-    var uris = idx >= 0 ? list.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [uri];
+    var uris = idx >= 0 && effectiveShuffle() ? shuffledUrisStartingWith(uri, list)
+      : idx >= 0 ? list.slice(idx, idx + 100).map(function (t) { return t.uri; }) : [uri];
     listContext = { uri: openItem.uri, name: displayName };
     Store.setJson("list-context", listContext);
     contextNames[openItem.uri] = openItem.title;
