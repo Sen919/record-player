@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#3d2502" />
+<meta name="theme-color" content="#f1e6d2" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -375,6 +375,300 @@
   }
   .noise-volume-caps { display: flex; justify-content: space-between; font-size: 11px; }
 </style>
+
+<style>
+  /* ============================================================
+     EDITORIAL — 雑誌の表紙。紙面の地に明朝の巨大タイトル、
+     罫線と文字だけのUI。盤・針の内部座標/当たり判定は
+     上の元の定義のまま一切触らない。
+     ============================================================ */
+  :root {
+    --ink: #171512;
+    --on-ink: #f7f4ec;
+    --ink-dim: rgba(23,21,18,0.62);
+    --line: rgba(23,21,18,0.26);
+    --line-strong: rgba(23,21,18,0.72);
+    --panel: rgba(255,255,255,0.66);
+    --serif: Georgia, "Times New Roman", "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", "Noto Serif JP", serif;
+    --bg-gradient: linear-gradient(180deg, rgba(241,230,210,0) 79%, #f1e6d2 90%, #f1e6d2 100%), linear-gradient(180deg, #f7f0e5 0%, #f1e6d2 100%);
+    --bg-base: #f1e6d2;
+  }
+  body { color: var(--ink); }
+  ::selection { background: var(--ink); color: var(--on-ink); }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #grip:focus-visible { outline-color: var(--ink); }
+  .glass-soft { background: transparent; border: 1px solid var(--line-strong); box-shadow: none; }
+  .shadow-text { text-shadow: none; }
+  .dim { color: var(--ink-dim); }
+  .explicit-badge { background: var(--ink); color: var(--on-ink); border-radius: 2px; font-size: 0.26em; padding: 0.16em 0.5em; }
+  .tile .explicit-badge, .track-row .explicit-badge { border-radius: 2px; }
+
+  /* ---------- player: masthead + cover title ---------- */
+  #playerView { padding: 0 20px; }
+  #topbar {
+    max-width: none; padding-bottom: 10px;
+    border-bottom: 2px solid var(--ink);
+  }
+  #contextName { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--ink); }
+  #contextName::before { content: "NOW PLAYING — "; color: var(--ink-dim); }
+  .top-btns { gap: 6px; }
+  .round-btn { width: 38px; height: 38px; border-radius: 2px; color: var(--ink); text-decoration: none; }
+
+  #titleBlock {
+    position: relative; z-index: 40; flex-shrink: 0;
+    display: flex; flex-direction: column;
+    width: 100%; margin: 0 auto; padding: 16px 0 2px;
+  }
+  #trackArtist {
+    order: -1; margin-bottom: 8px;
+    font-size: 12px; font-weight: 800; line-height: 1.5;
+    letter-spacing: 0.16em; text-transform: uppercase;
+  }
+  #trackTitle {
+    font-family: var(--serif); font-weight: 700;
+    line-height: 0.98; letter-spacing: -0.02em;
+    overflow-wrap: anywhere; text-wrap: balance;
+    font-size: min(clamp(54px, 16.5vw, 84px), 13dvh);
+  }
+  #trackTitle.len-s  { font-size: min(clamp(46px, 13.5vw, 72px), 11.5dvh); }
+  #trackTitle.len-m  { font-size: min(clamp(38px, 11vw, 58px), 10dvh); }
+  #trackTitle.len-l  { font-size: min(clamp(30px, 8.5vw, 44px), 8.5dvh); }
+  #trackTitle.len-xl { font-size: min(clamp(24px, 6.8vw, 36px), 7.5dvh); line-height: 1.08; }
+  @keyframes editorial-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  #trackTitle.title-in { animation: editorial-in 260ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { #trackTitle.title-in { animation: none; } }
+  #deviceWrap { margin-top: 10px; }
+  #deviceBtn {
+    font-size: 11px; letter-spacing: 0.08em; color: var(--ink-dim);
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  #deviceMenu {
+    top: calc(100% + 6px); bottom: auto; margin-bottom: 0;
+    border-radius: 2px; background: var(--panel);
+    border: 1px solid var(--line-strong); box-shadow: none; color: var(--ink);
+  }
+  .device-item { border-radius: 0; }
+  .device-item .dot { background: var(--line-strong); }
+  .device-item .dot.on { background: var(--ink); }
+  .device-refresh { border-radius: 2px; background: transparent; border: 1px solid var(--line-strong); }
+
+  /* 盤の大きさだけ、巨大タイトル分を差し引いて画面内に収める。
+     盤・アーム・グリップの%座標は元のままなので針の角度計算は不変 */
+  @media (max-width: 1023px) {
+    #stage { width: min(118vw, max(230px, calc(100dvh - 410px))); }
+    #stage.compact { width: min(112vw, max(170px, calc(100dvh - 540px))); }
+  }
+  #stageWrap { padding-top: 2px; }
+
+  /* ---------- player: controls as print ---------- */
+  #bottomBar {
+    max-width: none; margin: 0; padding: 12px 0 10px;
+    border-top: 1px solid var(--ink);
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  }
+  #quickBtns { position: static; order: 2; gap: 6px; margin-bottom: 19px; }
+  #bottomFlex > div:first-child { padding-right: 0; }
+  #controls { justify-content: flex-start; gap: 8px; }
+  .ctl { gap: 5px; }
+  .ctl .cap { font-size: 9px; letter-spacing: 0.18em; color: var(--ink-dim); }
+  .ctl-group { gap: 6px; }
+  .oval {
+    height: 48px; width: 48px; border-radius: 2px;
+    background: transparent; border: 1px solid var(--ink);
+    box-shadow: none; color: var(--ink);
+  }
+  .oval.wide { width: 76px; background: var(--ink); color: var(--on-ink); }
+  .oval.pressed { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .quick-btn { width: 36px; height: 48px; border-radius: 2px; color: var(--ink); }
+  .quick-btn.pressed { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+
+  #guide {
+    border-radius: 2px; background: var(--panel);
+    border: 1px solid var(--ink); box-shadow: none;
+  }
+  #guide h2 { font-family: var(--serif); font-size: 20px; font-weight: 700; }
+  #guideClose { border-radius: 2px !important; background: transparent !important; border: 1px solid var(--line-strong); color: var(--ink); }
+  .pill-white { border-radius: 2px; background: var(--ink); color: var(--on-ink); box-shadow: none; }
+  .pill-ghost { border-radius: 2px; background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+  #notice {
+    border-radius: 2px; background: var(--ink); color: var(--on-ink);
+    border: 1px solid var(--ink); box-shadow: none; font-size: 13px;
+  }
+  #fsHint {
+    border-radius: 2px; background: var(--ink); color: var(--on-ink);
+    border: none; box-shadow: none; letter-spacing: 0.08em;
+  }
+  body.record-only #titleBlock { display: none !important; }
+
+  /* ---------- tab bar: footer index ---------- */
+  #tabBarWrap { padding: 0 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 10px); }
+  #tabBar {
+    width: 100%; border-radius: 0; padding: 0;
+    background: transparent; border: none; border-top: 1px solid var(--line);
+    box-shadow: none; justify-content: space-between;
+  }
+  .tab-btn {
+    border-radius: 0; padding: 10px 2px; min-height: 40px;
+    font-size: 12px; letter-spacing: 0.1em; color: var(--ink-dim);
+    border-top: 3px solid transparent; margin-top: -1px;
+  }
+  .tab-btn.selected { background: transparent; color: var(--ink); box-shadow: none; border-top-color: var(--ink); }
+
+  /* ---------- browse: index pages ---------- */
+  .browse-inner { max-width: 72rem; padding: 0 20px; }
+  .browse-head {
+    align-items: baseline; padding-bottom: 12px;
+    border-bottom: 2px solid var(--ink);
+  }
+  .browse-head h2 {
+    font-family: var(--serif); font-weight: 700; letter-spacing: -0.02em;
+    font-size: clamp(38px, 11vw, 60px); line-height: 1.05;
+  }
+  .chip-row { gap: 22px; margin-top: 14px; }
+  .chip {
+    border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    background: transparent; padding: 6px 1px; min-height: 36px;
+    font-size: 13px; letter-spacing: 0.06em; color: var(--ink-dim);
+  }
+  .chip.selected { background: transparent; color: var(--ink); box-shadow: none; border-bottom-color: var(--ink); }
+  #searchInput, #artistSearchInput, #detailSearch {
+    border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0;
+    background: transparent; padding: 12px 2px; color: var(--ink);
+  }
+  #searchInput::placeholder, #artistSearchInput::placeholder, #detailSearch::placeholder { color: var(--ink-dim); }
+  #searchInput:focus, #artistSearchInput:focus, #detailSearch:focus { border-bottom-color: var(--ink); }
+  .scroll-area { margin-top: 22px; }
+  .section-title {
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 14px;
+  }
+  .grid { column-gap: 12px; row-gap: 26px; }
+  .tile .cover, .tile.artist .cover {
+    border-radius: 3px; background: rgba(0,0,0,0.14);
+    border: 1px solid var(--line); box-shadow: none;
+  }
+  .tile.current .cover { box-shadow: 0 0 0 2px var(--ink); }
+  .tile .badge {
+    border-radius: 2px; background: var(--ink); color: var(--on-ink);
+    letter-spacing: 0.08em; padding: 3px 7px;
+  }
+  .tile .t-title { margin-top: 9px; }
+  .liked-cover { background: #171512; }
+  .liked-cover svg { filter: none; }
+  .skeleton .cover { border-radius: 3px; background: var(--line); }
+  .skeleton .bar { border-radius: 0; background: var(--line); }
+  .skeleton .bar.short { background: var(--line); }
+
+  /* ---------- detail ---------- */
+  .back-btn {
+    border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0;
+    background: transparent; padding: 6px 2px; color: var(--ink); letter-spacing: 0.06em;
+  }
+  .detail-head {
+    margin-top: 22px; align-items: flex-end; gap: 18px;
+    padding-bottom: 18px; border-bottom: 2px solid var(--ink);
+  }
+  .detail-cover {
+    width: 96px; border-radius: 3px; background: rgba(0,0,0,0.14);
+    border: 1px solid var(--line); box-shadow: none;
+  }
+  .detail-head h2 {
+    font-family: var(--serif); font-weight: 700; letter-spacing: -0.02em;
+    font-size: clamp(30px, 8vw, 52px); line-height: 1.05;
+  }
+  .detail-sub { margin-top: 8px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .play-all {
+    width: 54px; height: 54px; border-radius: 2px;
+    background: var(--ink); color: var(--on-ink); box-shadow: none;
+  }
+  .track-row {
+    border-radius: 0; padding: 11px 2px;
+    border-top: 1px solid var(--line);
+  }
+  .track-row.current { background: transparent; }
+  .track-row.current .r-title { font-weight: 900; }
+  .track-row .idx {
+    width: 28px; height: 28px; line-height: 28px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .track-row.current .idx { background: var(--ink); color: var(--on-ink); }
+  .row-cover {
+    width: 46px; border-radius: 2px; background: rgba(0,0,0,0.14);
+    border: 1px solid var(--line); box-shadow: none;
+  }
+  .track-row .r-title { font-size: 15px; }
+  .more-btn {
+    border-radius: 2px; background: transparent;
+    border: 1px solid var(--line-strong); color: var(--ink); padding: 10px 22px;
+  }
+
+  /* ---------- sheets: printed matter ---------- */
+  .sheet-backdrop { background: rgba(20,19,16,0.48); }
+  .sheet {
+    background: #f7f4ec; color: #171512;
+    border: 1px solid #171512; border-radius: 4px 4px 0 0; box-shadow: none;
+    padding: 24px 22px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 22px);
+  }
+  @media (min-width: 640px) { .sheet { border-radius: 4px; } }
+  .sheet-head { border-bottom: 2px solid #171512; padding-bottom: 12px; }
+  .sheet-head h2 { font-family: var(--serif); font-size: 26px; font-weight: 700; }
+  .sheet .dim { color: rgba(23,21,18,0.66); }
+  .sheet a { color: #1d4ed8; }
+  .sheet-close { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .field-label { letter-spacing: 0.12em; }
+  .text-input {
+    border-radius: 2px; background: rgba(255,255,255,0.55);
+    border: 1px solid rgba(23,21,18,0.45); color: #171512;
+  }
+  .text-input::placeholder { color: rgba(23,21,18,0.45); }
+  .copy-btn { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .login-btn { border-radius: 2px; background: #171512; color: #f7f4ec; box-shadow: none; letter-spacing: 0.04em; }
+  .bg-auto { border-radius: 2px; background: #171512; color: #f7f4ec; border: 1px solid #171512; }
+  .bg-auto .sub { color: rgba(247,244,236,0.72); }
+  .swatch { width: 42px; height: 42px; border-radius: 2px; box-shadow: none; border: 1px solid rgba(23,21,18,0.35); }
+  .color-pick { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .danger-btn { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .setting-toggle { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.35); color: inherit; }
+  .setting-toggle .toggle-state {
+    border-radius: 2px; background: transparent;
+    border: 1px solid rgba(23,21,18,0.45); color: rgba(23,21,18,0.66);
+  }
+  .setting-toggle.pressed .toggle-state { background: #171512; color: #f7f4ec; border-color: #171512; }
+  .noise-volume { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.35); }
+  .noise-volume input[type="range"] { accent-color: #171512; }
+
+  /* ---------- desktop: text left, record right ---------- */
+  @media (min-width: 1024px) {
+    #playerView {
+      display: grid; padding: 0 44px; column-gap: 48px;
+      grid-template-columns: minmax(360px, 42%) 1fr;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+    }
+    #topbar { grid-column: 1 / -1; grid-row: 1; }
+    #titleBlock { grid-column: 1; grid-row: 2; align-self: center; padding: 0 0 24px; }
+    #trackTitle { font-size: min(clamp(64px, 7.2vw, 118px), 17dvh); }
+    #trackTitle.len-s  { font-size: min(clamp(56px, 6vw, 96px), 15dvh); }
+    #trackTitle.len-m  { font-size: min(clamp(46px, 4.8vw, 76px), 13dvh); }
+    #trackTitle.len-l  { font-size: min(clamp(36px, 3.6vw, 58px), 11dvh); }
+    #trackTitle.len-xl { font-size: min(clamp(28px, 2.8vw, 44px), 10dvh); }
+    #stageWrap { grid-column: 2; grid-row: 2 / 5; }
+    #guide { grid-column: 1; grid-row: 3; width: 100%; margin: 0 0 12px; }
+    #notice { position: absolute; left: 44px; bottom: 118px; margin: 0; }
+    #bottomBar { grid-column: 1; grid-row: 4; }
+    .oval { width: 52px; }
+    .oval.wide { width: 84px; }
+    .quick-btn { width: 40px; }
+    body.record-only #stageWrap { grid-column: 1 / -1; grid-row: 2 / 5; }
+    #tabBarWrap { padding-left: 44px; padding-right: 44px; }
+    #tabBar { justify-content: flex-start; gap: 36px; }
+    .browse-inner { padding: 0 44px; }
+    .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 18px; row-gap: 34px; }
+    .detail-cover { width: 132px; }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -385,7 +679,7 @@
         <p id="contextName" class="dim shadow-text">レコードプレーヤー</p>
         <div class="top-btns">
           <a id="spotifyOpenBtn" class="round-btn glass-soft" href="https://open.spotify.com/" target="_blank" rel="noreferrer" aria-label="Spotifyアプリを開く">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
               <path d="M8 10.2c2.7-.8 5.5-.6 8 .7" />
               <path d="M8.4 13c2.2-.6 4.4-.4 6.4.6" />
@@ -393,14 +687,30 @@
             </svg>
           </a>
           <button id="bgBtn" type="button" class="round-btn glass-soft" aria-label="背景と設定">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
-              <circle cx="8.5" cy="10" r="1.4" fill="#fff" stroke="none" />
-              <circle cx="12" cy="7.5" r="1.4" fill="#fff" stroke="none" />
-              <circle cx="15.5" cy="10.5" r="1.4" fill="#fff" stroke="none" />
+              <circle cx="8.5" cy="10" r="1.4" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="7.5" r="1.4" fill="currentColor" stroke="none" />
+              <circle cx="15.5" cy="10.5" r="1.4" fill="currentColor" stroke="none" />
             </svg>
           </button>
         </div>
+      </div>
+
+      <div id="titleBlock">
+          <h1 id="trackTitle">針を落とそう</h1>
+          <p id="trackArtist" class="dim">下のタブからレコードを選ぶと、ここで回り始めます。</p>
+          <div id="deviceWrap" style="display:none">
+            <button id="deviceBtn" type="button" aria-label="再生デバイスを選ぶ" aria-expanded="false" class="dim shadow-text">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none" />
+                <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
+              </svg>
+              <span id="deviceName">デバイスを選ぶ</span>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <div id="deviceMenu" style="display:none"></div>
+          </div>
       </div>
 
       <div id="stageWrap">
@@ -488,23 +798,7 @@
             </svg>
           </button>
         </div>
-        <div id="bottomFlex">
-          <div style="min-width:0" class="shadow-text">
-            <h1 id="trackTitle">針を落とそう</h1>
-            <p id="trackArtist" class="dim">下のタブからレコードを選ぶと、ここで回り始めます。</p>
-            <div id="deviceWrap" style="display:none">
-              <button id="deviceBtn" type="button" aria-label="再生デバイスを選ぶ" aria-expanded="false" class="dim shadow-text">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                  <path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none" />
-                  <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
-                </svg>
-                <span id="deviceName">デバイスを選ぶ</span>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              </button>
-              <div id="deviceMenu" style="display:none"></div>
-            </div>
-          </div>
-          <div id="controls">
+        <div id="controls">
             <div class="ctl">
               <button id="playBtn" type="button" class="oval wide" aria-label="再生"></button>
               <span id="playCap" class="cap dim shadow-text">PLAY</span>
@@ -512,7 +806,7 @@
             <div class="ctl-group">
               <div class="ctl">
                 <button id="shuffleBtn" type="button" class="oval" aria-label="シャッフル" aria-pressed="false">
-                  <svg id="shuffleIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="opacity:0.55">
+                  <svg id="shuffleIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="opacity:0.55">
                     <path d="M4 6h4l8 12h4m0 0-3-3m3 3-3 3M4 18h4l2.5-3.75M13.5 9.75 16 6h4m0 0-3-3m3 3-3 3" />
                   </svg>
                 </button>
@@ -520,18 +814,17 @@
               </div>
               <div class="ctl">
                 <button id="prevBtn" type="button" class="oval" aria-label="前の曲">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 6h2.5v12H7zM19 6.5v11L10.5 12z" /></svg>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 6h2.5v12H7zM19 6.5v11L10.5 12z" /></svg>
                 </button>
                 <span class="cap dim shadow-text">PREV</span>
               </div>
               <div class="ctl">
                 <button id="nextBtn" type="button" class="oval" aria-label="次の曲（スキップ）">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M14.5 6H17v12h-2.5zM5 6.5v11L13.5 12z" /></svg>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.5 6H17v12h-2.5zM5 6.5v11L13.5 12z" /></svg>
                 </button>
                 <span class="cap dim shadow-text">NEXT</span>
               </div>
             </div>
-          </div>
         </div>
       </div>
       <p id="fsHint" aria-hidden="true">背景タップで戻る</p>
@@ -580,11 +873,11 @@
     <div class="sheet-head"><h2>Spotifyとつなぐ</h2></div>
     <p class="dim" style="margin-top:8px">個人用アプリとして使うための初回設定。Spotifyの開発者ページで自分のアプリを1個登録して、そのClient IDをここに入れる。</p>
     <ol class="dim">
-      <li><a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify Developer Dashboard</a> で <b style="color:#fff">Create app</b>（名前と説明は適当でいい）</li>
-      <li><b style="color:#fff">Redirect URIs</b> に下のURLを一字一句そのまま登録</li>
-      <li>使うAPIは <b style="color:#fff">Web API</b> にチェックして保存</li>
-      <li><b style="color:#fff">Settings</b> から <b style="color:#fff">Client ID</b> をコピーして下に入力（Client Secretは不要）</li>
-      <li><b style="color:#fff">Settings → User Management</b> に自分のSpotifyアカウントのメールアドレスを追加</li>
+      <li><a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify Developer Dashboard</a> で <b>Create app</b>（名前と説明は適当でいい）</li>
+      <li><b>Redirect URIs</b> に下のURLを一字一句そのまま登録</li>
+      <li>使うAPIは <b>Web API</b> にチェックして保存</li>
+      <li><b>Settings</b> から <b>Client ID</b> をコピーして下に入力（Client Secretは不要）</li>
+      <li><b>Settings → User Management</b> に自分のSpotifyアカウントのメールアドレスを追加</li>
     </ol>
     <label class="field-label" for="redirectUriInput">Redirect URI（Dashboardに登録するURL）</label>
     <div class="uri-row">
@@ -1109,7 +1402,7 @@ function renderGuide() {
   $("stage").className = show ? "compact" : "";
   if (!show) return;
   $("guideText").innerHTML = "再生先に届きませんでした。Spotifyアプリを開いて、そのままこのアプリに戻ってきてください。戻った瞬間に自動で探して"
-    + (pending ? "、選んだ「<b style=\"color:#fff\">" + esc(pending.label) + "</b>」をそのまま再生します。" : "再生できるようになります。");
+    + (pending ? "、選んだ「<b>" + esc(pending.label) + "</b>」をそのまま再生します。" : "再生できるようになります。");
   $("guideMiss").style.display = deviceCheckMiss && devices.length === 0 ? "block" : "none";
   var uri = pending && pending.intent ? (pending.intent.contextUri || pending.intent.trackUri || pending.intent.uri) : null;
   $("guideOpen").href = spotifyUrlForUri(uri && uri !== "liked" ? uri : null);
@@ -1128,23 +1421,49 @@ function rawBg() {
 }
 function applyBg() {
   var rgb = rawBg(), r = rgb[0], g = rgb[1], b = rgb[2];
-  var base = shade(rgb, 0.25);
-  var baseR = Math.round(r * 0.25), baseG = Math.round(g * 0.25), baseB = Math.round(b * 0.25);
+  // エディトリアル: ジャケット色は紙面に薄く敷く程度まで落とす。
+  // 彩度を半分ほど抜いてから白へ寄せた「色のついた紙」が地になる。
+  // 手動で濃い色を選んだときだけ、その色の濃い地＋白い文字に切り替える。
+  var gray = (r + g + b) / 3;
+  var dr = r * 0.55 + gray * 0.45, dg = g * 0.55 + gray * 0.45, db = b * 0.55 + gray * 0.45;
+  function mixWhite(f) {
+    return "rgb(" + Math.round(dr + (255 - dr) * f) + "," + Math.round(dg + (255 - dg) * f) + "," + Math.round(db + (255 - db) * f) + ")";
+  }
+  var lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  var darkField = bgMode !== "auto" && lum < 0.62;
+  var top, base, baseRgb;
+  if (darkField) {
+    top = shade(rgb, 0.72); base = shade(rgb, 0.46);
+    baseRgb = [Math.round(r * 0.46), Math.round(g * 0.46), Math.round(b * 0.46)];
+  } else {
+    top = mixWhite(0.86); base = mixWhite(0.76);
+    baseRgb = [Math.round(dr + (255 - dr) * 0.76), Math.round(dg + (255 - dg) * 0.76), Math.round(db + (255 - db) * 0.76)];
+  }
   var gradient = [
     // 下端フェード: 90%以降は--bg-baseの単色で平らに終わる。
     // iOSホーム画面アプリで描画領域の下に出る単色帯(html/body背景)と
-    // 同じ色なので、境界の継ぎ目が見えない。放射グラデーションの
-    // 明るさもこの層で下端までに消える
-    "linear-gradient(180deg, rgba(" + baseR + "," + baseG + "," + baseB + ",0) 79%, " + base + " 90%, " + base + " 100%)",
-    "radial-gradient(120% 70% at 18% -8%, rgba(255,255,255,0.34), rgba(255,255,255,0) 55%)",
-    "radial-gradient(110% 80% at 92% 108%, rgba(" + r + "," + g + "," + b + ",0.38), rgba(" + r + "," + g + "," + b + ",0) 60%)",
-    "linear-gradient(180deg, " + shade(rgb, 1.3) + " 0%, " + shade(rgb, 1.04) + " 34%, " + shade(rgb, 0.52) + " 74%, " + base + " 100%)"
+    // 同じ色なので、境界の継ぎ目が見えない
+    "linear-gradient(180deg, rgba(" + baseRgb[0] + "," + baseRgb[1] + "," + baseRgb[2] + ",0) 79%, " + base + " 90%, " + base + " 100%)",
+    "linear-gradient(180deg, " + top + " 0%, " + base + " 100%)"
   ].join(",");
-  // グラデーションは画面全体の固定レイヤー(body::before)へ。
-  // html/bodyの背景色とtheme-colorはグラデーション下端色(base)に
-  // 完全に一致させる
-  document.documentElement.style.setProperty("--bg-gradient", gradient);
-  document.documentElement.style.setProperty("--bg-base", base);
+  var root = document.documentElement.style;
+  root.setProperty("--bg-gradient", gradient);
+  root.setProperty("--bg-base", base);
+  if (darkField) {
+    root.setProperty("--ink", "#f5f2ea");
+    root.setProperty("--on-ink", "#171512");
+    root.setProperty("--ink-dim", "rgba(245,242,234,0.66)");
+    root.setProperty("--line", "rgba(245,242,234,0.30)");
+    root.setProperty("--line-strong", "rgba(245,242,234,0.72)");
+    root.setProperty("--panel", "rgba(0,0,0,0.45)");
+  } else {
+    root.setProperty("--ink", "#171512");
+    root.setProperty("--on-ink", "#f7f4ec");
+    root.setProperty("--ink-dim", "rgba(23,21,18,0.62)");
+    root.setProperty("--line", "rgba(23,21,18,0.26)");
+    root.setProperty("--line-strong", "rgba(23,21,18,0.72)");
+    root.setProperty("--panel", "rgba(255,255,255,0.66)");
+  }
   $("label").style.background = shade(rgb, 0.92);
   var themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", base);
@@ -1241,8 +1560,8 @@ function renderDiscAndArm() {
 }
 
 /* ---------------- player render ---------------- */
-var PLAY_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>';
-var PAUSE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>';
+var PLAY_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>';
+var PAUSE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>';
 function renderPlayer() {
   var playing = effectivePlaying();
   $("playBtn").innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
@@ -1256,17 +1575,28 @@ function renderPlayer() {
   $("contextName").textContent = contextLabel();
   updateVinylNoise();
 
+  // 曲名は表紙の見出し。長さで級数を変え、省略せず折り返す。
+  // 曲が変わったときだけ、表紙が差し替わる短い動きを付ける
+  function setCoverTitle(name, explicit) {
+    var t = $("trackTitle"), n = name.length;
+    var changed = t.getAttribute("data-title") !== name;
+    t.innerHTML = esc(name) + (explicit ? explicitBadgeHtml() : "");
+    t.className = n > 64 ? "len-xl" : n > 36 ? "len-l" : n > 20 ? "len-m" : n > 10 ? "len-s" : "";
+    if (changed) {
+      t.setAttribute("data-title", name);
+      t.classList.remove("title-in");
+      void t.offsetWidth;
+      t.classList.add("title-in");
+    }
+  }
   if (playback && playback.track) {
-    $("trackTitle").innerHTML = esc(playback.track.name) + (playback.track.explicit ? explicitBadgeHtml() : "");
-    $("trackTitle").style.fontSize = playback.track.name.length > 64 ? "17px" : playback.track.name.length > 36 ? "20px" : "";
+    setCoverTitle(playback.track.name, playback.track.explicit);
     $("trackArtist").textContent = playback.track.artists.join(", ");
   } else if (tokens) {
-    $("trackTitle").style.fontSize = "";
-    $("trackTitle").textContent = "針を落とそう";
+    setCoverTitle("針を落とそう", false);
     $("trackArtist").textContent = "下のタブからレコードを選ぶと、ここで回り始めます。";
   } else {
-    $("trackTitle").style.fontSize = "";
-    $("trackTitle").textContent = "針を落とそう";
+    setCoverTitle("針を落とそう", false);
     $("trackArtist").textContent = "Spotifyとつなぐと、ここで回り始めます。";
   }
 
@@ -2043,9 +2373,7 @@ function coverFallbackHtml(uri, title) {
   var isDj = uri === "spotify:playlist:37i9dQZF1EYkqdzj48dyYq";
   var hash = 0, s = uri + title;
   for (var i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) % 360;
-  var bg = isDj
-    ? "linear-gradient(150deg, #2563eb 0%, #1d4ed8 55%, #172554 100%)"
-    : "linear-gradient(150deg, hsl(" + hash + " 45% 42%) 0%, hsl(" + ((hash + 40) % 360) + " 50% 24%) 100%)";
+  var bg = isDj ? "#1d4ed8" : "hsl(" + hash + " 32% 30%)";
   var inner = isDj
     ? '<svg viewBox="0 0 100 100" style="width:62%;height:62%" fill="none" aria-hidden="true"><circle cx="50" cy="50" r="34" stroke="#4ade80" stroke-width="5" stroke-dasharray="10 7" stroke-linecap="round" /><circle cx="50" cy="50" r="20" stroke="#86efac" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round" opacity="0.75" /><circle cx="50" cy="50" r="5" fill="#dcfce7" /></svg>'
     : '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="rgba(10,10,12,0.88)" /><circle cx="50" cy="50" r="34" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.6" /><circle cx="50" cy="50" r="27" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.6" /><circle cx="50" cy="50" r="15" fill="rgba(255,255,255,0.85)" /><circle cx="50" cy="50" r="3.2" fill="rgba(10,10,12,0.9)" /></svg>';
@@ -2300,19 +2628,19 @@ function renderDetailHead() {
   var head = $("detailHead");
   if (!head || !openItem) return;
   head.innerHTML =
-    '<span class="detail-cover"' + (openItem.kind === "artist" ? ' style="border-radius:999px"' : "") + ">" + coverHtml(openItem) + "</span>"
+    '<span class="detail-cover">' + coverHtml(openItem) + "</span>"
     + '<div style="min-width:0;flex:1" class="shadow-text"><h2>' + esc(openItem.title) + "</h2>"
     + (openItem.subtitle ? '<p class="detail-sub dim">' + esc(openItem.subtitle) + "</p>" : "")
     + (isCurrentItem(openItem.uri) ? '<p style="margin-top:4px;font-size:11px;font-weight:800;letter-spacing:0.05em">再生中</p>' : "")
     + "</div>"
     + '<button id="playAllBtn" type="button" class="play-all" aria-label="' + esc(openItem.title) + 'を最初から再生">'
-    + '<svg width="18" height="18" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button>';
+    + '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button>';
   $("playAllBtn").addEventListener("click", function () { playContext(openItem.uri, openItem.title); });
 }
 function trackRowHtml(track, index, source) {
   var current = playback && playback.track && track.uri === playback.track.uri;
   var idx = current
-    ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" style="display:block;margin:0 auto" aria-hidden="true"><rect x="4" y="10" width="3.4" height="9" rx="1" /><rect x="10.3" y="5" width="3.4" height="14" rx="1" /><rect x="16.6" y="13" width="3.4" height="6" rx="1" /></svg>'
+    ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:block;margin:0 auto" aria-hidden="true"><rect x="4" y="10" width="3.4" height="9" rx="1" /><rect x="10.3" y="5" width="3.4" height="14" rx="1" /><rect x="16.6" y="13" width="3.4" height="6" rx="1" /></svg>'
     : String(index + 1);
   return '<li style="content-visibility:auto;contain-intrinsic-size:auto 60px">'
     + '<button type="button" class="track-row' + (current ? " current" : "") + '" data-track-row="' + esc(track.uri) + '"'
@@ -2726,7 +3054,7 @@ function closeDetail() {
 function switchTab(tab) {
   if (tab !== "player" && recordOnly) setRecordOnly(false);
   currentTab = tab;
-  $("playerView").style.display = tab === "player" ? "flex" : "none";
+  $("playerView").style.display = tab === "player" ? "" : "none";
   $("browseView").style.display = tab === "browse" ? "flex" : "none";
   $("tabPlayer").classList.toggle("selected", tab === "player");
   $("tabPlayer").setAttribute("aria-pressed", String(tab === "player"));
@@ -2759,11 +3087,11 @@ function renderAccount() {
 var SWATCHES = ["#f59e0b", "#ef4444", "#2563eb", "#0d9488", "#7c3aed", "#ec4899", "#16a34a", "#111827", "#f5f0e6", "#78716c"];
 function renderSettings() {
   syncNoiseButtons();
-  $("bgAutoBtn").style.outline = bgMode === "auto" ? "3px solid #fff" : "none";
+  $("bgAutoBtn").style.outline = bgMode === "auto" ? "3px solid #171512" : "none";
   $("bgAutoBtn").setAttribute("aria-pressed", String(bgMode === "auto"));
   var html = SWATCHES.map(function (c) {
     var selected = bgMode === "color" && bgColor === c;
-    return '<button type="button" class="swatch" data-swatch="' + c + '" aria-label="背景色 ' + c + '" aria-pressed="' + selected + '" style="background:' + c + ";outline:" + (selected ? "3px solid #fff" : "1px solid rgba(255,255,255,0.3)") + '"></button>';
+    return '<button type="button" class="swatch" data-swatch="' + c + '" aria-label="背景色 ' + c + '" aria-pressed="' + selected + '" style="background:' + c + ";outline:" + (selected ? "3px solid #171512" : "1px solid rgba(23,21,18,0.3)") + '"></button>';
   }).join("");
   html += '<label class="color-pick">自分で選ぶ<input id="bgColorInput" type="color" aria-label="背景色を自分で選ぶ" value="' + esc(bgColor) + '" /></label>';
   $("swatches").innerHTML = html;
@@ -2801,10 +3129,10 @@ function renderDeviceMenu(loading) {
     var selected = d.id === sessionDeviceId || (!sessionDeviceId && playback && d.name === playback.deviceName);
     return '<button type="button" class="device-item" data-device="' + esc(d.id) + '"'
       + (d.is_restricted ? " disabled" : "")
-      + ' aria-label="デバイス ' + esc(d.name) + '" aria-pressed="' + selected + '" style="background:' + (selected ? "rgba(255,255,255,0.14)" : "transparent") + '">'
+      + ' aria-label="デバイス ' + esc(d.name) + '" aria-pressed="' + selected + '" style="background:' + (selected ? "rgba(127,127,127,0.18)" : "transparent") + '">'
       + '<span class="dot' + (d.is_active ? " on" : "") + '"></span><span class="name">' + esc(d.name)
       + (d.is_restricted ? ' <span class="dim" style="font-size:11px">操作不可</span>' : "") + "</span>"
-      + (selected ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 8" /></svg>' : "")
+      + (selected ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 8" /></svg>' : "")
       + "</button>";
   }).join("");
   if (!hasPhone) {
