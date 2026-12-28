@@ -18,7 +18,7 @@
     /* 背景グラデーションはJS(applyBg)がここへ入れる。画面全体を覆う
        固定レイヤー(body::before)に敷く。下端は--bg-baseの単色で平らに
        終わるよう作ってある(applyBg参照) */
-    --bg-gradient: linear-gradient(180deg, rgba(61,37,2,0) 79%, #3d2502 90%, #3d2502 100%), radial-gradient(90% 52% at 82% -10%, rgba(255,255,255,0.15), rgba(255,255,255,0) 58%), linear-gradient(168deg, #c9821e 0%, #a86a12 38%, #5f3d08 76%, #3d2502 100%);
+    --bg-gradient: linear-gradient(180deg, rgba(61,37,2,0) 79%, #3d2502 90%, #3d2502 100%), linear-gradient(180deg, #d97706 0%, #f59e0b 34%, #7c4a03 74%, #3d2502 100%);
     --bg-base: #3d2502;
   }
   html, body { height: 100%; }
@@ -46,26 +46,17 @@
   /* #appはビューポートちょうど。高さを足すとタブバーが画面外へ出る */
   #app { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: hidden; }
   #main { position: relative; flex: 1; min-height: 0; }
-  /* 操作系は発光するガラスではなく、盤の横に置かれたマットな部品として扱う。
-     影と内側ハイライトは必要最小限にし、境界は細い線で示す */
   .glass-soft {
-    background: rgba(12,12,14,0.34); border: 1px solid rgba(255,255,255,0.17);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.13), 0 4px 14px rgba(0,0,0,0.16);
+    background: rgba(14,14,18,0.30); border: 1px solid rgba(255,255,255,0.26);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 6px 18px rgba(0,0,0,0.20);
   }
-  .shadow-text { text-shadow: 0 1px 10px rgba(0,0,0,0.34); }
-  .dim { color: rgba(255,255,255,0.72); }
-  button, a, input { -webkit-tap-highlight-color: transparent; }
-  button:focus-visible, a:focus-visible, input:focus-visible {
-    outline: 2px solid rgba(255,255,255,0.82); outline-offset: 2px;
-  }
-  @media (hover: hover) {
-    .glass-soft:hover { border-color: rgba(255,255,255,0.32); background-color: rgba(12,12,14,0.44); }
-  }
+  .shadow-text { text-shadow: 0 1px 14px rgba(0,0,0,0.38); }
+  .dim { color: rgba(255,255,255,0.76); }
   /* explicit表示は曲名に括弧で付けず、小さなバッジとして添える */
   .explicit-badge {
     display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
-    margin-left: 0.45em; padding: 0.12em 0.42em; border-radius: 0.2em;
-    background: rgba(255,255,255,0.18); color: rgba(255,255,255,0.88);
+    margin-left: 0.45em; padding: 0.12em 0.42em; border-radius: 0.32em;
+    background: rgba(255,255,255,0.24); color: rgba(255,255,255,0.88);
     font-size: 0.42em; font-weight: 800; line-height: 1.5; letter-spacing: 0.04em;
     position: relative; top: -0.08em; flex-shrink: 0;
   }
@@ -80,19 +71,10 @@
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding-top: calc(env(safe-area-inset-top, 0px) + 12px); flex-shrink: 0;
   }
-  #contextName {
-    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 11px; font-weight: 650; letter-spacing: 0.09em; color: rgba(255,255,255,0.78);
-  }
+  #contextName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
   .top-btns { display: flex; gap: 8px; flex-shrink: 0; }
-  .round-btn {
-    width: 38px; height: 38px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
-    color: #fff; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease;
-  }
+  .round-btn { width: 36px; height: 36px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
   .round-btn:active { transform: scale(0.94); }
-  /* 画面切替は短く。盤そのものは動かさず、UIの層だけが静かに入れ替わる */
-  @keyframes view-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-  #playerView, #browseView { animation: view-in 180ms cubic-bezier(.2,.8,.2,1); }
   #stageWrap { flex: 1; min-height: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 4px; }
   @media (min-width: 1024px) { #stageWrap { align-items: center; padding-top: 0; } }
   #stage {
@@ -108,18 +90,18 @@
   }
   #discShadow {
     position: absolute; left: -8%; top: 92%; width: 78%; height: 8%; border-radius: 50%;
-    background: radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,0.30), rgba(0,0,0,0) 70%);
+    background: radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,0.38), rgba(0,0,0,0) 70%);
   }
   #discBtn { position: absolute; z-index: 10; aspect-ratio: 1; width: 94%; left: -17%; top: 3%; border-radius: 999px; }
   #discFace {
     position: absolute; inset: 0; border-radius: 999px; transform: translateZ(0);
     background:
-      conic-gradient(from 205deg, transparent 0deg, rgba(255,255,255,0.10) 26deg, rgba(255,255,255,0.02) 58deg, transparent 84deg, transparent 185deg, rgba(255,255,255,0.07) 211deg, rgba(255,255,255,0.015) 240deg, transparent 264deg),
-      radial-gradient(circle at 50% 50%, transparent 0 72%, rgba(255,255,255,0.04) 72.6% 73.4%, transparent 74%),
-      radial-gradient(circle at 50% 50%, transparent 0 86%, rgba(255,255,255,0.045) 86.6% 87.4%, transparent 88%),
-      repeating-radial-gradient(circle at 50% 50%, #191919 0px, #191919 3px, #212121 4px, #131313 6px),
-      radial-gradient(circle at 38% 32%, #2b2b2b, #0f0f0f 68%);
-    box-shadow: 0 14px 30px rgba(0,0,0,0.40), inset 0 0 0 2px rgba(0,0,0,0.9), inset 0 1px 2px rgba(255,255,255,0.20), inset 0 -3px 6px rgba(0,0,0,0.85);
+      conic-gradient(from 205deg, transparent 0deg, rgba(255,255,255,0.16) 26deg, rgba(255,255,255,0.03) 58deg, transparent 84deg, transparent 185deg, rgba(255,255,255,0.11) 211deg, rgba(255,255,255,0.02) 240deg, transparent 264deg),
+      radial-gradient(circle at 50% 50%, transparent 0 72%, rgba(255,255,255,0.05) 72.6% 73.4%, transparent 74%),
+      radial-gradient(circle at 50% 50%, transparent 0 86%, rgba(255,255,255,0.06) 86.6% 87.4%, transparent 88%),
+      repeating-radial-gradient(circle at 50% 50%, #1a1a1a 0px, #1a1a1a 3px, #232323 4px, #141414 6px),
+      radial-gradient(circle at 38% 32%, #2e2e2e, #101010 68%);
+    box-shadow: 0 18px 36px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(0,0,0,0.9), inset 0 2px 3px rgba(255,255,255,0.26), inset 0 -3px 6px rgba(0,0,0,0.85);
   }
   @keyframes vinyl-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   #label {
@@ -134,7 +116,7 @@
   #labelSheen { position: absolute; z-index: 20; aspect-ratio: 1; width: 45%; left: 7.5%; top: 27.5%; border-radius: 999px; pointer-events: none; }
   #labelSheen .sheen {
     position: absolute; inset: 0; border-radius: 999px;
-    background: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.18), rgba(255,255,255,0) 52%), radial-gradient(circle at 50% 50%, transparent 68%, rgba(0,0,0,0.22) 100%);
+    background: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.32), rgba(255,255,255,0) 52%), radial-gradient(circle at 50% 50%, transparent 64%, rgba(0,0,0,0.26) 100%);
   }
   #armSvg { position: absolute; inset: 0; z-index: 30; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   #grip {
@@ -146,76 +128,68 @@
 
   #guide {
     position: relative; z-index: 40; margin: 0 auto 8px; width: 100%; max-width: 36rem; flex-shrink: 0;
-    border-radius: 18px; padding: 14px 16px;
-    background: rgba(10,10,12,0.66); border: 1px solid rgba(255,255,255,0.22);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 12px 28px rgba(0,0,0,0.32);
+    border-radius: 24px; padding: 12px 16px;
+    background: rgba(10,10,14,0.58); border: 1px solid rgba(255,255,255,0.38);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 14px 34px rgba(0,0,0,0.38);
   }
-  #guide h2 { font-size: 15px; font-weight: 750; letter-spacing: -0.01em; }
+  #guide h2 { font-size: 15px; font-weight: 800; }
   #guide p { margin-top: 4px; font-size: 13px; line-height: 1.6; }
   .guide-btns { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
-  /* 主操作は白一色、副操作は線だけ。階層は色数ではなく明暗で作る */
   .pill-white {
     display: inline-flex; align-items: center; border-radius: 999px; padding: 8px 16px;
-    font-size: 13px; font-weight: 750; color: #111; text-decoration: none; min-height: 38px;
-    background: #f4f4f0; border: 1px solid #f4f4f0;
-    transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease;
+    font-size: 13px; font-weight: 800; color: #000; text-decoration: none; min-height: 36px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(228,228,231,0.95));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 20px rgba(0,0,0,0.35);
   }
   .pill-ghost {
-    border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 700; min-height: 38px;
-    background: transparent; border: 1px solid rgba(255,255,255,0.34);
-    transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease;
+    border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 800; min-height: 36px;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.4);
   }
-  .pill-white:active, .pill-ghost:active { transform: scale(0.96); }
+  .pill-white:active, .pill-ghost:active { transform: scale(0.95); }
   .pill-ghost:disabled { opacity: 0.6; }
   #notice {
     position: relative; z-index: 40; margin: 0 auto 8px; width: fit-content; max-width: 100%; flex-shrink: 0;
-    border-radius: 999px; padding: 7px 14px; text-align: center; font-size: 13px; font-weight: 650;
-    background: rgba(10,10,12,0.78); border: 1px solid rgba(255,255,255,0.20);
-    box-shadow: 0 8px 22px rgba(0,0,0,0.30);
+    border-radius: 16px; padding: 6px 14px; text-align: center; font-size: 14px; font-weight: 600;
+    background: rgba(10,10,14,0.72); border: 1px solid rgba(255,255,255,0.32);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.38);
   }
-  #bottomBar { position: relative; z-index: 40; margin: 0 auto 6px; width: 100%; max-width: 72rem; flex-shrink: 0; padding: 0 4px; }
-  #bottomFlex { display: flex; flex-direction: column; gap: 12px; }
-  @media (min-width: 1024px) { #bottomFlex { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 36px; } }
-  #trackTitle {
-    font-size: clamp(28px, 7.2vw, 42px); font-weight: 760; line-height: 1.12;
-    letter-spacing: -0.035em; overflow-wrap: anywhere; font-feature-settings: "palt" 1;
-  }
-  #trackArtist { margin-top: 5px; font-size: 13px; font-weight: 550; line-height: 1.45; letter-spacing: 0.01em; overflow-wrap: anywhere; }
-  #deviceWrap { position: relative; margin-top: 3px; }
-  #deviceBtn { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; min-height: 32px; }
+  #bottomBar { position: relative; z-index: 40; margin: 0 auto 4px; width: 100%; max-width: 72rem; flex-shrink: 0; padding: 0 4px; }
+  #bottomFlex { display: flex; flex-direction: column; gap: 10px; }
+  @media (min-width: 1024px) { #bottomFlex { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 28px; } }
+  #trackTitle { font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  #trackArtist { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+  #deviceWrap { position: relative; margin-top: 4px; }
+  #deviceBtn { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 11px; font-weight: 600; min-height: 32px; }
   #deviceMenu {
     position: absolute; bottom: 100%; left: 0; z-index: 50; margin-bottom: 8px; min-width: 248px; max-width: calc(100vw - 32px);
-    border-radius: 14px; padding: 6px; background: rgba(16,16,18,0.96);
-    border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 14px 34px rgba(0,0,0,0.40);
+    border-radius: 16px; padding: 6px; background: rgba(16,16,20,0.94);
+    border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 16px 40px rgba(0,0,0,0.45);
   }
-  .device-item { display: flex; width: 100%; align-items: center; gap: 10px; border-radius: 9px; padding: 9px 11px; text-align: left; font-size: 14px; font-weight: 600; transition: background-color 140ms ease; }
-  @media (hover: hover) { .device-item:hover:not(:disabled) { background: rgba(255,255,255,0.07); } }
+  .device-item { display: flex; width: 100%; align-items: center; gap: 10px; border-radius: 12px; padding: 8px 12px; text-align: left; font-size: 14px; font-weight: 600; }
   .device-item .dot { width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; background: rgba(255,255,255,0.35); }
   .device-item .dot.on { background: #fff; }
   .device-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .device-item:disabled { opacity: 0.45; cursor: default; }
   .device-hint { padding: 8px 12px; font-size: 12px; line-height: 1.55; }
-  .device-refresh { display: block; width: 100%; margin-top: 4px; border-radius: 9px; padding: 9px 12px; text-align: center; font-size: 13px; font-weight: 700; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.20); }
+  .device-refresh { display: block; width: 100%; margin-top: 4px; border-radius: 12px; padding: 9px 12px; text-align: center; font-size: 13px; font-weight: 800; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); }
   #controls { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-shrink: 0; }
   @media (min-width: 1024px) { #controls { justify-content: flex-end; } }
   .ctl-group { display: flex; align-items: flex-end; gap: 10px; }
-  .ctl { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  .ctl .cap { font-size: 9px; font-weight: 650; letter-spacing: 0.19em; color: rgba(255,255,255,0.64); }
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .ctl .cap { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; }
   .oval {
-    height: 46px; width: 68px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
-    color: #fff; background: rgba(18,18,20,0.88);
-    border: 1px solid rgba(255,255,255,0.17);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.13), 0 6px 16px rgba(0,0,0,0.28);
-    transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    height: 44px; width: 66px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+    transition: transform 120ms ease;
+    background: linear-gradient(180deg, rgba(44,44,50,0.92), rgba(8,8,10,0.95));
+    border: 1px solid rgba(255,255,255,0.20);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 10px 22px rgba(0,0,0,0.38);
   }
-  /* PLAYだけを白い主操作にする。シャッフルONも同じ白で状態を示す */
-  .oval.wide { width: 98px; background: #f4f4f0; border-color: #f4f4f0; color: #111; box-shadow: 0 6px 16px rgba(0,0,0,0.24); }
-  .oval.pressed { background: #f4f4f0; border-color: #f4f4f0; color: #111; }
-  @media (hover: hover) {
-    .oval:hover { border-color: rgba(255,255,255,0.38); }
-    .oval.wide:hover, .oval.pressed:hover { background: #fff; border-color: #fff; }
+  .oval.wide { width: 92px; }
+  .oval.pressed {
+    background: linear-gradient(180deg, rgba(82,82,92,0.95), rgba(30,30,36,0.97));
+    border-color: rgba(255,255,255,0.55);
   }
-  .oval:active { transform: scale(0.955); }
+  .oval:active { transform: scale(0.95); }
   /* 右下のクイックボタン（レコードノイズ / レコードだけ表示）。
      曲名ブロックの右側の空きに置くので、操作ボタン列とは競合しない */
   #quickBtns { position: absolute; right: 4px; top: 2px; z-index: 45; display: flex; gap: 8px; }
@@ -227,18 +201,18 @@
   }
   .quick-btn {
     width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
-    color: #fff; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    color: #fff; transition: transform 120ms ease, background 160ms ease, color 160ms ease;
   }
   .quick-btn:active { transform: scale(0.94); }
-  .quick-btn.pressed { background: #f4f4f0; color: #111; border-color: #f4f4f0; }
+  .quick-btn.pressed { background: rgba(255,255,255,0.92); color: #111; border-color: rgba(255,255,255,0.9); }
   #fsHint {
     position: absolute; left: 50%; z-index: 50; pointer-events: none; white-space: nowrap;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 26px);
     transform: translateX(-50%); border-radius: 999px; padding: 7px 14px;
-    font-size: 12px; font-weight: 650; letter-spacing: 0.04em; color: #fff;
-    background: rgba(10,10,12,0.66); border: 1px solid rgba(255,255,255,0.20);
-    box-shadow: 0 8px 22px rgba(0,0,0,0.28);
-    opacity: 0; transition: opacity 420ms ease;
+    font-size: 12px; font-weight: 700; color: #fff;
+    background: rgba(10,10,14,0.62); border: 1px solid rgba(255,255,255,0.30);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+    opacity: 0; transition: opacity 500ms ease;
   }
   #fsHint.show { opacity: 1; }
   /* レコードだけ表示: UIを全部消して盤と針と背景だけにする。
@@ -251,182 +225,144 @@
   @media (min-width: 1024px) {
     body.record-only #stage { width: min(94vw, calc(100dvh - 32px), 1080px); }
   }
-  @media (prefers-reduced-motion: reduce) {
-    #stage, #fsHint { transition: none; }
-    #playerView, #browseView, .sheet-backdrop.open, .sheet-backdrop.open .sheet { animation: none; }
-    .round-btn, .oval, .quick-btn, .chip, .tab-btn, .tile, .track-row { transition: none; }
-  }
+  @media (prefers-reduced-motion: reduce) { #stage, #fsHint { transition: none; } }
 
   /* ---------- tab bar ---------- */
   #tabBarWrap { display: flex; flex-shrink: 0; justify-content: center; padding: 6px 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 8px); }
   #tabBar {
     display: flex; border-radius: 999px; padding: 4px;
-    background: rgba(10,10,12,0.56); border: 1px solid rgba(255,255,255,0.16);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.13), 0 6px 18px rgba(0,0,0,0.22);
+    background: rgba(10,10,14,0.42); border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 8px 24px rgba(0,0,0,0.25);
   }
-  .tab-btn {
-    display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px;
-    padding: 6px 15px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.01em; color: rgba(255,255,255,0.86); min-height: 36px;
-    transition: background-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(.2,.8,.2,1);
-  }
-  .tab-btn:active { transform: scale(0.97); }
-  .tab-btn.selected { background: #f4f4f0; color: #111; }
+  .tab-btn { display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; padding: 6px 16px; font-size: 13px; font-weight: 800; color: #fff; min-height: 36px; }
+  .tab-btn.selected { background: rgba(255,255,255,0.92); color: #111; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 4px 14px rgba(0,0,0,0.2); }
 
   /* ---------- browse ---------- */
   #browseView { position: absolute; inset: 0; display: none; flex-direction: column; }
   .browse-inner { margin: 0 auto; width: 100%; max-width: 48rem; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
   .browse-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
-  .browse-head h2 { font-size: 24px; font-weight: 760; line-height: 1.15; letter-spacing: -0.03em; font-feature-settings: "palt" 1; }
-  .chip-row { margin-top: 14px; display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 7px; }
-  .chip {
-    border-radius: 999px; padding: 6px 13px; font-size: 12.5px; font-weight: 680; color: rgba(255,255,255,0.88); min-height: 36px;
-    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms cubic-bezier(.2,.8,.2,1);
-  }
-  .chip:active { transform: scale(0.96); }
-  .chip.selected { background: #f4f4f0; border-color: #f4f4f0; color: #111; }
+  .browse-head h2 { font-size: 18px; font-weight: 800; }
+  .chip-row { margin-top: 12px; display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; }
+  .chip { border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 700; color: #fff; min-height: 36px; }
+  .chip.selected { background: rgba(255,255,255,0.92); color: #111; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); }
   #searchInput, #artistSearchInput {
-    margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 12px; padding: 11px 14px;
+    margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 999px; padding: 10px 16px;
     font-size: 16px; color: #fff; outline: none;
   }
   #searchInput::placeholder, #artistSearchInput::placeholder { color: rgba(255,255,255,0.55); }
-  .scroll-area { margin-top: 18px; min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-bottom: 14px; -webkit-overflow-scrolling: touch; }
-  /* セクション名は小さなメタ情報として置き、右へ細い線を引く */
-  .section-title {
-    display: flex; align-items: center; gap: 12px; flex: 1;
-    margin-bottom: 12px; font-size: 11px; font-weight: 720; letter-spacing: 0.13em; color: rgba(255,255,255,0.66);
-  }
-  .section-title::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.18); }
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; row-gap: 26px; }
-  .tile { display: block; text-align: left; width: 100%; min-width: 0; transition: transform 140ms cubic-bezier(.2,.8,.2,1); content-visibility: auto; contain-intrinsic-size: auto 190px; }
-  .tile:active { transform: scale(0.982); }
-  /* ジャケットはアプリのカードではなく、レコードのスリーブとして角を小さくする */
-  .tile .cover { position: relative; display: block; aspect-ratio: 1; width: 100%; overflow: hidden; border-radius: 6px; background: rgba(0,0,0,0.28); box-shadow: 0 8px 20px rgba(0,0,0,0.28); }
+  .scroll-area { margin-top: 16px; min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-bottom: 12px; -webkit-overflow-scrolling: touch; }
+  .section-title { margin-bottom: 10px; font-size: 14px; font-weight: 800; letter-spacing: 0.02em; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; row-gap: 20px; }
+  .tile { display: block; text-align: left; width: 100%; min-width: 0; transition: transform 120ms ease; content-visibility: auto; contain-intrinsic-size: auto 190px; }
+  .tile:active { transform: scale(0.98); }
+  .tile .cover { position: relative; display: block; aspect-ratio: 1; width: 100%; overflow: hidden; border-radius: 14px; background: rgba(0,0,0,0.28); box-shadow: 0 10px 24px rgba(0,0,0,0.32); }
   .tile.artist .cover { border-radius: 999px; }
-  .tile.current .cover { box-shadow: 0 0 0 2px #f4f4f0, 0 10px 22px rgba(0,0,0,0.32); }
+  .tile.current .cover { box-shadow: 0 0 0 2px rgba(255,255,255,0.95), 0 12px 26px rgba(0,0,0,0.38); }
   .tile .cover img, .row-cover img, .detail-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .tile .badge { position: absolute; right: 6px; top: 6px; border-radius: 4px; background: rgba(0,0,0,0.72); padding: 2px 6px; font-size: 9px; font-weight: 750; letter-spacing: 0.08em; color: #fff; }
-  .tile .t-title { margin-top: 9px; font-size: 13px; font-weight: 680; line-height: 1.4; letter-spacing: -0.01em; min-height: 36px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .tile .t-sub { margin-top: 3px; display: block; font-size: 11px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .badge { position: absolute; right: 6px; top: 6px; border-radius: 999px; background: rgba(0,0,0,0.6); padding: 2px 8px; font-size: 10px; font-weight: 800; color: #fff; }
+  .tile .t-title { margin-top: 8px; font-size: 13px; font-weight: 700; line-height: 1.35; min-height: 34px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tile .t-sub { margin-top: 2px; display: block; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cover-fallback { display: flex; height: 100%; width: 100%; align-items: center; justify-content: center; }
   .cover-fallback svg { width: 68%; height: 68%; }
   .liked-cover { display: flex; height: 100%; width: 100%; align-items: center; justify-content: center;
     background: linear-gradient(135deg, #450af5 0%, #7b6cf0 52%, #c4efd9 135%); }
   .liked-cover svg { width: 46%; height: 46%; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.30)); }
   #detailSearch {
-    margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 12px; padding: 11px 14px;
+    margin-top: 12px; width: 100%; flex-shrink: 0; border-radius: 999px; padding: 10px 16px;
     font-size: 16px; color: #fff; outline: none;
   }
   #detailSearch::placeholder { color: rgba(255,255,255,0.55); }
   .empty-msg { padding: 40px 0; text-align: center; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
   .skeleton { animation: pulse 1.4s ease-in-out infinite; }
-  .skeleton .cover { aspect-ratio: 1; width: 100%; border-radius: 6px; background: rgba(0,0,0,0.28); }
-  .skeleton .bar { margin-top: 9px; height: 11px; border-radius: 3px; background: rgba(255,255,255,0.20); }
+  .skeleton .cover { aspect-ratio: 1; width: 100%; border-radius: 14px; background: rgba(0,0,0,0.28); }
+  .skeleton .bar { margin-top: 8px; height: 12px; border-radius: 6px; background: rgba(255,255,255,0.22); }
   .skeleton .bar.short { width: 66%; background: rgba(255,255,255,0.16); }
 
   /* ---------- detail ---------- */
   #detailView { display: none; flex-direction: column; flex: 1; min-height: 0; }
-  .back-btn { display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 6px 12px 6px 8px; font-size: 12.5px; font-weight: 700; color: #fff; min-height: 36px; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease; }
-  .back-btn:active { transform: scale(0.96); }
-  .detail-head { margin-top: 14px; display: flex; flex-shrink: 0; align-items: center; gap: 15px; }
-  .detail-cover { position: relative; display: block; aspect-ratio: 1; width: 84px; flex-shrink: 0; overflow: hidden; border-radius: 8px; background: rgba(0,0,0,0.28); box-shadow: 0 10px 22px rgba(0,0,0,0.32); }
-  .detail-head h2 { font-size: 22px; font-weight: 760; line-height: 1.22; letter-spacing: -0.025em; overflow-wrap: anywhere; font-feature-settings: "palt" 1; }
-  .detail-sub { margin-top: 4px; font-size: 12.5px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .play-all { width: 50px; height: 50px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #111; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease; background: #f4f4f0; border: 1px solid #f4f4f0; box-shadow: 0 6px 16px rgba(0,0,0,0.24); }
+  .back-btn { display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 6px 12px 6px 8px; font-size: 13px; font-weight: 800; color: #fff; min-height: 36px; }
+  .detail-head { margin-top: 12px; display: flex; flex-shrink: 0; align-items: center; gap: 14px; }
+  .detail-cover { position: relative; display: block; aspect-ratio: 1; width: 76px; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: rgba(0,0,0,0.28); box-shadow: 0 12px 26px rgba(0,0,0,0.36); }
+  .detail-head h2 { font-size: 19px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .detail-sub { margin-top: 2px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .play-all { width: 48px; height: 48px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; transition: transform 120ms ease; background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(228,228,231,0.94)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 10px 22px rgba(0,0,0,0.35); }
   .play-all:active { transform: scale(0.95); }
-  .track-row { display: flex; width: 100%; align-items: center; gap: 12px; border-radius: 10px; padding: 8px; text-align: left; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 140ms ease; }
-  @media (hover: hover) { .track-row:hover { background: rgba(255,255,255,0.06); } }
+  .track-row { display: flex; width: 100%; align-items: center; gap: 12px; border-radius: 16px; padding: 8px; text-align: left; transition: transform 120ms ease; }
   .track-row:active { transform: scale(0.99); }
-  .track-row.current { background: rgba(255,255,255,0.11); }
-  .track-row .idx { width: 24px; flex-shrink: 0; text-align: center; font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .track-row.current .idx { color: #fff; }
-  .row-cover { position: relative; display: block; aspect-ratio: 1; width: 44px; flex-shrink: 0; overflow: hidden; border-radius: 6px; background: rgba(0,0,0,0.28); box-shadow: 0 5px 12px rgba(0,0,0,0.26); }
+  .track-row.current { background: rgba(255,255,255,0.14); }
+  .track-row .idx { width: 24px; flex-shrink: 0; text-align: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row-cover { position: relative; display: block; aspect-ratio: 1; width: 44px; flex-shrink: 0; overflow: hidden; border-radius: 10px; background: rgba(0,0,0,0.28); box-shadow: 0 6px 14px rgba(0,0,0,0.30); }
   .track-row .meta { flex: 1; min-width: 0; }
-  .track-row .r-title { display: block; font-size: 14px; font-weight: 680; line-height: 1.35; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-  .track-row .r-sub { display: block; margin-top: 1px; font-size: 12px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .track-row .dur { flex-shrink: 0; font-size: 11.5px; font-weight: 550; font-variant-numeric: tabular-nums; }
-  .more-btn { margin: 14px auto 0; display: block; border-radius: 999px; padding: 8px 18px; font-size: 12.5px; font-weight: 700; color: #fff; min-height: 38px; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease; }
-  .more-btn:active { transform: scale(0.96); }
+  .track-row .r-title { display: block; font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+  .track-row .r-sub { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track-row .dur { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .more-btn { margin: 12px auto 0; display: block; border-radius: 999px; padding: 8px 20px; font-size: 13px; font-weight: 800; color: #fff; min-height: 36px; }
   .more-btn:disabled { opacity: 0.6; }
 
   /* ---------- sheets (setup / settings) ---------- */
   .sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: none; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.55); }
-  .sheet-backdrop.open { display: flex; animation: sheet-fade 180ms ease; }
-  @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes sheet-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-  .sheet-backdrop.open .sheet { animation: sheet-in 220ms cubic-bezier(.2,.8,.2,1); }
+  .sheet-backdrop.open { display: flex; }
   .sheet {
     width: 100%; max-width: 36rem; max-height: 90dvh; overflow-y: auto;
-    border-radius: 20px 20px 0 0; padding: 22px 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 20px);
-    background: #141416; border: 1px solid rgba(255,255,255,0.16);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 -12px 36px rgba(0,0,0,0.32);
+    border-radius: 24px 24px 0 0; padding: 20px 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 20px);
+    background: #16161a; border: 1px solid rgba(255,255,255,0.24);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30);
   }
   @media (min-width: 640px) {
     .sheet-backdrop { align-items: center; padding: 20px; }
-    .sheet { border-radius: 18px; }
+    .sheet { border-radius: 24px; }
   }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; }
-  .sheet-head h2 { font-size: 19px; font-weight: 760; letter-spacing: -0.025em; }
-  .sheet-close { width: 36px; height: 36px; border-radius: 999px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.14); font-size: 18px; line-height: 1; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease; }
-  .sheet-close:active { transform: scale(0.94); }
+  .sheet-head h2 { font-size: 16px; font-weight: 800; }
+  .sheet-close { width: 36px; height: 36px; border-radius: 999px; background: rgba(255,255,255,0.15); font-size: 18px; line-height: 1; }
   .sheet p, .sheet li { font-size: 13px; line-height: 1.65; }
   .sheet ol { margin: 10px 0 0 20px; }
   .sheet a { color: #7dd3fc; }
-  .field-label { display: block; margin-top: 18px; font-size: 11px; font-weight: 720; letter-spacing: 0.1em; color: rgba(255,255,255,0.68); }
+  .field-label { display: block; margin-top: 16px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; }
   .text-input {
-    margin-top: 7px; width: 100%; border-radius: 10px; padding: 11px 13px; font-size: 14px; color: #fff;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.17); outline: none;
-    transition: border-color 160ms ease, background-color 160ms ease;
+    margin-top: 6px; width: 100%; border-radius: 14px; padding: 11px 14px; font-size: 14px; color: #fff;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.28); outline: none;
   }
-  .text-input:focus { border-color: rgba(255,255,255,0.48); background: rgba(255,255,255,0.08); }
   .text-input::placeholder { color: rgba(255,255,255,0.45); }
   .uri-row { margin-top: 6px; display: flex; gap: 8px; }
   .uri-row .text-input { margin-top: 0; flex: 1; min-width: 0; font-size: 12px; }
-  .copy-btn { flex-shrink: 0; border-radius: 10px; padding: 0 15px; font-size: 12.5px; font-weight: 700; background: transparent; border: 1px solid rgba(255,255,255,0.30); min-height: 44px; transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, border-color 160ms ease; }
-  .copy-btn:active { transform: scale(0.96); }
+  .copy-btn { flex-shrink: 0; border-radius: 14px; padding: 0 16px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.4); min-height: 44px; }
   .login-btn {
-    margin-top: 20px; width: 100%; border-radius: 999px; padding: 13px; font-size: 14.5px; font-weight: 760; letter-spacing: 0.01em; color: #111;
-    background: #f4f4f0; border: 1px solid #f4f4f0;
-    transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease, opacity 160ms ease;
+    margin-top: 18px; width: 100%; border-radius: 999px; padding: 13px; font-size: 15px; font-weight: 800; color: #000;
+    background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(228,228,231,0.95));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 8px 20px rgba(0,0,0,0.35);
   }
-  .login-btn:disabled { opacity: 0.38; }
-  .login-btn:active:not(:disabled) { transform: scale(0.985); }
+  .login-btn:disabled { opacity: 0.45; }
+  .login-btn:active { transform: scale(0.98); }
   .sheet-note { margin-top: 10px; font-size: 12px; }
-  /* 自動色の意味は上辺の細い色帯だけに残し、ボタン自体は静かな面にする */
   .bg-auto {
-    margin-top: 16px; width: 100%; border-radius: 14px; padding: 15px 16px 13px; text-align: left; color: #fff;
-    background:
-      linear-gradient(90deg, #d97706, #dc2626, #7c3aed, #2563eb) top left / 100% 3px no-repeat,
-      rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.20);
-    transition: transform 140ms cubic-bezier(.2,.8,.2,1), border-color 160ms ease, background-color 160ms ease;
+    margin-top: 16px; width: 100%; border-radius: 16px; padding: 12px 16px; text-align: left; color: #fff;
+    background: linear-gradient(120deg, rgba(245,158,11,0.85), rgba(239,68,68,0.85), rgba(124,58,237,0.85), rgba(37,99,235,0.85));
+    border: 1px solid rgba(255,255,255,0.4);
   }
-  .bg-auto:active { transform: scale(0.99); }
-  .bg-auto .sub { display: block; margin-top: 2px; font-size: 12px; color: rgba(255,255,255,0.68); }
+  .bg-auto .sub { display: block; font-size: 12px; color: rgba(255,255,255,0.85); }
   .swatches { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .swatch { width: 44px; height: 44px; border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.28); transition: transform 140ms cubic-bezier(.2,.8,.2,1); }
-  .swatch:active { transform: scale(0.94); }
-  .color-pick { display: flex; height: 44px; align-items: center; gap: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); padding: 0 12px; font-size: 13px; font-weight: 680; }
+  .swatch { width: 44px; height: 44px; border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); }
+  .color-pick { display: flex; height: 44px; align-items: center; gap: 8px; border-radius: 999px; background: rgba(255,255,255,0.15); padding: 0 12px; font-size: 14px; font-weight: 700; }
   .color-pick input { width: 40px; height: 32px; border: none; background: transparent; cursor: pointer; padding: 0; }
-  .danger-btn { margin-top: 14px; width: 100%; border-radius: 999px; padding: 11px; font-size: 13.5px; font-weight: 700; background: transparent; border: 1px solid rgba(255,255,255,0.24); transition: transform 140ms cubic-bezier(.2,.8,.2,1), background-color 160ms ease; }
-  .danger-btn:active { transform: scale(0.985); }
+  .danger-btn { margin-top: 18px; width: 100%; border-radius: 999px; padding: 11px; font-size: 14px; font-weight: 800; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); }
   .setting-toggle {
     margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-    border-radius: 14px; padding: 14px 16px; text-align: left; color: #fff;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18);
-    transition: transform 140ms cubic-bezier(.2,.8,.2,1), border-color 160ms ease;
+    border-radius: 16px; padding: 14px 16px; text-align: left; color: #fff;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24);
   }
   .setting-toggle b { font-size: 14px; }
   .setting-toggle .sub { display: block; margin-top: 4px; font-size: 12px; line-height: 1.55; }
   .setting-toggle .toggle-state {
-    flex-shrink: 0; border-radius: 999px; padding: 5px 11px; font-size: 11px; font-weight: 760; letter-spacing: 0.1em;
-    background: transparent; border: 1px solid rgba(255,255,255,0.28); color: rgba(255,255,255,0.72);
+    flex-shrink: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.30); color: rgba(255,255,255,0.75);
   }
-  .setting-toggle.pressed .toggle-state { background: #f4f4f0; color: #111; border-color: #f4f4f0; }
+  .setting-toggle.pressed .toggle-state { background: rgba(255,255,255,0.94); color: #111; border-color: rgba(255,255,255,0.9); }
   .setting-toggle:active { transform: scale(0.99); }
   .noise-volume {
-    margin-top: 10px; border-radius: 14px; padding: 14px 16px 10px;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18);
+    margin-top: 10px; border-radius: 16px; padding: 14px 16px 10px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.24);
     transition: opacity 160ms ease;
   }
   .noise-volume.off { opacity: 0.55; }
@@ -449,7 +385,7 @@
         <p id="contextName" class="dim shadow-text">レコードプレーヤー</p>
         <div class="top-btns">
           <a id="spotifyOpenBtn" class="round-btn glass-soft" href="https://open.spotify.com/" target="_blank" rel="noreferrer" aria-label="Spotifyアプリを開く">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
               <path d="M8 10.2c2.7-.8 5.5-.6 8 .7" />
               <path d="M8.4 13c2.2-.6 4.4-.4 6.4.6" />
@@ -457,11 +393,11 @@
             </svg>
           </a>
           <button id="bgBtn" type="button" class="round-btn glass-soft" aria-label="背景と設定">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
-              <circle cx="8.5" cy="10" r="1.3" fill="currentColor" stroke="none" />
-              <circle cx="12" cy="7.5" r="1.3" fill="currentColor" stroke="none" />
-              <circle cx="15.5" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
+              <circle cx="8.5" cy="10" r="1.4" fill="#fff" stroke="none" />
+              <circle cx="12" cy="7.5" r="1.4" fill="#fff" stroke="none" />
+              <circle cx="15.5" cy="10.5" r="1.4" fill="#fff" stroke="none" />
             </svg>
           </button>
         </div>
@@ -540,14 +476,14 @@
       <div id="bottomBar">
         <div id="quickBtns">
           <button id="noiseBtn" type="button" class="quick-btn glass-soft" aria-label="レコードノイズをオンにする" aria-pressed="false" title="レコードノイズ">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
               <circle cx="10.5" cy="13.5" r="7.5" />
               <circle cx="10.5" cy="13.5" r="1.8" />
               <path d="M18.5 3.5h.01M21 7h.01M16 6.5h.01" stroke-width="2.6" />
             </svg>
           </button>
           <button id="fsBtn" type="button" class="quick-btn glass-soft" aria-label="レコードだけ表示にする" aria-pressed="false" title="レコードだけ表示">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
             </svg>
           </button>
@@ -558,12 +494,12 @@
             <p id="trackArtist" class="dim">下のタブからレコードを選ぶと、ここで回り始めます。</p>
             <div id="deviceWrap" style="display:none">
               <button id="deviceBtn" type="button" aria-label="再生デバイスを選ぶ" aria-expanded="false" class="dim shadow-text">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none" />
                   <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
                 </svg>
                 <span id="deviceName">デバイスを選ぶ</span>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
               </button>
               <div id="deviceMenu" style="display:none"></div>
             </div>
@@ -576,7 +512,7 @@
             <div class="ctl-group">
               <div class="ctl">
                 <button id="shuffleBtn" type="button" class="oval" aria-label="シャッフル" aria-pressed="false">
-                  <svg id="shuffleIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:0.55">
+                  <svg id="shuffleIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="opacity:0.55">
                     <path d="M4 6h4l8 12h4m0 0-3-3m3 3-3 3M4 18h4l2.5-3.75M13.5 9.75 16 6h4m0 0-3-3m3 3-3 3" />
                   </svg>
                 </button>
@@ -584,13 +520,13 @@
               </div>
               <div class="ctl">
                 <button id="prevBtn" type="button" class="oval" aria-label="前の曲">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 6h2.4v12H7zM19 6.5v11L10.6 12z" /></svg>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 6h2.5v12H7zM19 6.5v11L10.5 12z" /></svg>
                 </button>
                 <span class="cap dim shadow-text">PREV</span>
               </div>
               <div class="ctl">
                 <button id="nextBtn" type="button" class="oval" aria-label="次の曲（スキップ）">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.6 6H17v12h-2.4zM5 6.5v11L13.4 12z" /></svg>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M14.5 6H17v12h-2.5zM5 6.5v11L13.5 12z" /></svg>
                 </button>
                 <span class="cap dim shadow-text">NEXT</span>
               </div>
@@ -607,7 +543,7 @@
         <div id="browseList" style="display:flex;flex-direction:column;flex:1;min-height:0">
           <div class="browse-head">
             <h2 class="shadow-text">レコードを選ぶ</h2>
-            <span id="searching" class="dim" style="display:none;font-size:11px;font-weight:650;letter-spacing:0.08em">検索中…</span>
+            <span id="searching" class="dim" style="display:none;font-size:12px;font-weight:700">検索中…</span>
           </div>
           <div class="chip-row" role="tablist" aria-label="種類">
             <button type="button" class="chip glass-soft selected" data-btab="playlists" role="tab" aria-selected="true">プレイリスト</button>
@@ -627,11 +563,11 @@
   <div id="tabBarWrap">
     <nav id="tabBar" aria-label="画面切り替え">
       <button id="tabPlayer" type="button" class="tab-btn selected" aria-label="プレイヤー" aria-pressed="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6" /><circle cx="12" cy="12" r="2.6" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.6" /></svg>
         プレイヤー
       </button>
       <button id="tabBrowse" type="button" class="tab-btn" aria-label="レコードを選ぶ" aria-pressed="false">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5" /><rect x="13" y="13" width="7.5" height="7.5" rx="1.5" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5" /><rect x="13" y="13" width="7.5" height="7.5" rx="1.5" /></svg>
         レコードを選ぶ
       </button>
     </nav>
@@ -677,7 +613,7 @@
     </button>
     <div id="swatches" class="swatches"></div>
 
-    <h2 style="margin-top:28px;font-size:15px;font-weight:750;letter-spacing:-0.01em">音</h2>
+    <h2 style="margin-top:26px;font-size:16px;font-weight:800">音</h2>
     <button id="noiseToggle" type="button" class="setting-toggle" aria-pressed="false" aria-label="レコードノイズのオン・オフ">
       <span><b>レコードノイズ</b>
       <span class="sub dim">再生中だけ、ザラザラしたサーフェスヒスとパチパチ音、低いうなりを重ねる。Spotify側の音自体は変えられないので、このアプリ側で鳴らす。iPhoneのマナーモード中は鳴らないことがある。</span></span>
@@ -692,7 +628,7 @@
       <div class="noise-volume-caps dim"><span>控えめ</span><span>しっかり</span></div>
     </div>
 
-    <h2 style="margin-top:28px;font-size:15px;font-weight:750;letter-spacing:-0.01em">Spotify連携</h2>
+    <h2 style="margin-top:26px;font-size:16px;font-weight:800">Spotify連携</h2>
     <p id="accountLine" class="dim" style="margin-top:8px"></p>
     <p class="sheet-note dim">Client IDとログイン状態はこのブラウザに保存されているので、開くたびのログインは不要。</p>
     <p class="sheet-note dim">フォロー中のアーティスト一覧には追加の許可（user-follow-read）が要る。アーティストタブに表示されないときは、下の「ログインし直す」で再ログインして許可してください。</p>
@@ -1192,10 +1128,6 @@ function rawBg() {
 }
 function applyBg() {
   var rgb = rawBg(), r = rgb[0], g = rgb[1], b = rgb[2];
-  // ジャケット色をそのまま発光させず、少しだけ灰色へ寄せて印刷物の色味にする。
-  // 光はトーンアーム側(右上)から一度だけ入り、反対側へ静かに沈む
-  var gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
-  var muted = rgb.map(function (v) { return Math.round(v * 0.80 + gray * 0.20); });
   var base = shade(rgb, 0.25);
   var baseR = Math.round(r * 0.25), baseG = Math.round(g * 0.25), baseB = Math.round(b * 0.25);
   var gradient = [
@@ -1204,8 +1136,9 @@ function applyBg() {
     // 同じ色なので、境界の継ぎ目が見えない。放射グラデーションの
     // 明るさもこの層で下端までに消える
     "linear-gradient(180deg, rgba(" + baseR + "," + baseG + "," + baseB + ",0) 79%, " + base + " 90%, " + base + " 100%)",
-    "radial-gradient(90% 52% at 82% -10%, rgba(255,255,255,0.15), rgba(255,255,255,0) 58%)",
-    "linear-gradient(168deg, " + shade(muted, 1.14) + " 0%, " + shade(muted, 0.94) + " 38%, " + shade(muted, 0.50) + " 76%, " + base + " 100%)"
+    "radial-gradient(120% 70% at 18% -8%, rgba(255,255,255,0.34), rgba(255,255,255,0) 55%)",
+    "radial-gradient(110% 80% at 92% 108%, rgba(" + r + "," + g + "," + b + ",0.38), rgba(" + r + "," + g + "," + b + ",0) 60%)",
+    "linear-gradient(180deg, " + shade(rgb, 1.3) + " 0%, " + shade(rgb, 1.04) + " 34%, " + shade(rgb, 0.52) + " 74%, " + base + " 100%)"
   ].join(",");
   // グラデーションは画面全体の固定レイヤー(body::before)へ。
   // html/bodyの背景色とtheme-colorはグラデーション下端色(base)に
@@ -1308,8 +1241,8 @@ function renderDiscAndArm() {
 }
 
 /* ---------------- player render ---------------- */
-var PLAY_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.2 5.4v13.2L19.4 12z" /></svg>';
-var PAUSE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.2" y="5" width="3.8" height="14" rx="0.9" /><rect x="14" y="5" width="3.8" height="14" rx="0.9" /></svg>';
+var PLAY_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>';
+var PAUSE_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>';
 function renderPlayer() {
   var playing = effectivePlaying();
   $("playBtn").innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
@@ -2370,7 +2303,7 @@ function renderDetailHead() {
     '<span class="detail-cover"' + (openItem.kind === "artist" ? ' style="border-radius:999px"' : "") + ">" + coverHtml(openItem) + "</span>"
     + '<div style="min-width:0;flex:1" class="shadow-text"><h2>' + esc(openItem.title) + "</h2>"
     + (openItem.subtitle ? '<p class="detail-sub dim">' + esc(openItem.subtitle) + "</p>" : "")
-    + (isCurrentItem(openItem.uri) ? '<p style="margin-top:4px;font-size:11px;font-weight:720;letter-spacing:0.12em">再生中</p>' : "")
+    + (isCurrentItem(openItem.uri) ? '<p style="margin-top:4px;font-size:11px;font-weight:800;letter-spacing:0.05em">再生中</p>' : "")
     + "</div>"
     + '<button id="playAllBtn" type="button" class="play-all" aria-label="' + esc(openItem.title) + 'を最初から再生">'
     + '<svg width="18" height="18" viewBox="0 0 24 24" fill="#111" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button>';
@@ -2412,7 +2345,7 @@ function renderDetailTracks() {
     var rows = "";
     for (var i = 0; i < 8; i++) {
       rows += '<div class="skeleton" style="display:flex;align-items:center;gap:12px;padding:8px 0">'
-        + '<div style="width:44px;height:44px;border-radius:6px;background:rgba(0,0,0,0.28);flex-shrink:0"></div>'
+        + '<div style="width:44px;height:44px;border-radius:10px;background:rgba(0,0,0,0.28);flex-shrink:0"></div>'
         + '<div style="flex:1"><div class="bar" style="width:66%"></div><div class="bar short"></div></div></div>';
     }
     body.innerHTML = '<div aria-label="読み込み中">' + rows + "</div>";
@@ -2658,7 +2591,7 @@ function renderArtistBody() {
     var rows = "";
     for (var i = 0; i < 5; i++) {
       rows += '<div class="skeleton" style="display:flex;align-items:center;gap:12px;padding:8px 0">'
-        + '<div style="width:44px;height:44px;border-radius:6px;background:rgba(0,0,0,0.28);flex-shrink:0"></div>'
+        + '<div style="width:44px;height:44px;border-radius:10px;background:rgba(0,0,0,0.28);flex-shrink:0"></div>'
         + '<div style="flex:1"><div class="bar" style="width:66%"></div><div class="bar short"></div></div></div>';
     }
     html += '<div aria-label="読み込み中">' + rows + "</div>";
@@ -2752,7 +2685,7 @@ function openDetail(item, keepStack) {
   detail.innerHTML =
     '<div style="display:flex;flex-shrink:0;align-items:center;padding-top:calc(env(safe-area-inset-top, 0px) + 12px)">'
     + '<button id="detailBack" type="button" class="back-btn glass-soft" aria-label="一覧に戻る">'
-    + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6 6.5 6 6.5" /></svg>戻る</button></div>'
+    + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m14.5 5.5-6 6.5 6 6.5" /></svg>戻る</button></div>'
     + '<div id="detailHead" class="detail-head"></div>'
     + '<input id="detailSearch" class="glass-soft" type="search" aria-label="この中から曲名・アーティスト名で検索" placeholder="この中から曲名・アーティストで検索" autocomplete="off"'
     + (item.kind === "artist" ? ' style="display:none"' : "") + " />"
@@ -2871,7 +2804,7 @@ function renderDeviceMenu(loading) {
       + ' aria-label="デバイス ' + esc(d.name) + '" aria-pressed="' + selected + '" style="background:' + (selected ? "rgba(255,255,255,0.14)" : "transparent") + '">'
       + '<span class="dot' + (d.is_active ? " on" : "") + '"></span><span class="name">' + esc(d.name)
       + (d.is_restricted ? ' <span class="dim" style="font-size:11px">操作不可</span>' : "") + "</span>"
-      + (selected ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 8" /></svg>' : "")
+      + (selected ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 8" /></svg>' : "")
       + "</button>";
   }).join("");
   if (!hasPhone) {
