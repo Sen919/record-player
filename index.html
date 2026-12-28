@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#f1e6d2" />
+<meta name="theme-color" content="#3d2502" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -378,132 +378,111 @@
 
 <style>
   /* ============================================================
-     EDITORIAL — 雑誌の表紙。紙面の地に明朝の巨大タイトル、
-     罫線と文字だけのUI。盤・針の内部座標/当たり判定は
-     上の元の定義のまま一切触らない。
+     HYBRID — 配置と背景は最初の版（巨大レコード上部・曲名左下・
+     ジャケット色グラデーション）に戻し、エディトリアル版で
+     好評だったボタンの感じ（罫線と文字、小さい角丸の四角、
+     主操作だけ白）と明朝見出し、スリーブの規律を白文字で残す。
+     盤・針の内部座標/当たり判定は上の元の定義のまま一切触らない。
      ============================================================ */
   :root {
-    --ink: #171512;
-    --on-ink: #f7f4ec;
-    --ink-dim: rgba(23,21,18,0.62);
-    --line: rgba(23,21,18,0.26);
-    --line-strong: rgba(23,21,18,0.72);
-    --panel: rgba(255,255,255,0.66);
+    --ink: #ffffff;
+    --on-ink: #171512;
+    --ink-dim: rgba(255,255,255,0.74);
+    --line: rgba(255,255,255,0.30);
+    --line-strong: rgba(255,255,255,0.78);
+    --panel: rgba(10,10,14,0.52);
     --serif: Georgia, "Times New Roman", "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", "Noto Serif JP", serif;
-    --bg-gradient: linear-gradient(180deg, rgba(241,230,210,0) 79%, #f1e6d2 90%, #f1e6d2 100%), linear-gradient(180deg, #f7f0e5 0%, #f1e6d2 100%);
-    --bg-base: #f1e6d2;
   }
-  body { color: var(--ink); }
-  ::selection { background: var(--ink); color: var(--on-ink); }
-  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  #grip:focus-visible { outline-color: var(--ink); }
+  ::selection { background: #fff; color: #171512; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #grip:focus-visible { outline-color: #fff; }
   .glass-soft { background: transparent; border: 1px solid var(--line-strong); box-shadow: none; }
-  .shadow-text { text-shadow: none; }
+  .shadow-text { text-shadow: 0 1px 14px rgba(0,0,0,0.38); }
   .dim { color: var(--ink-dim); }
-  .explicit-badge { background: var(--ink); color: var(--on-ink); border-radius: 2px; font-size: 0.26em; padding: 0.16em 0.5em; }
+  .explicit-badge { background: #fff; color: #171512; border-radius: 2px; font-size: 0.4em; padding: 0.14em 0.46em; }
   .tile .explicit-badge, .track-row .explicit-badge { border-radius: 2px; }
 
-  /* ---------- player: masthead + cover title ---------- */
-  #playerView { padding: 0 20px; }
-  #topbar {
-    max-width: none; padding-bottom: 10px;
-    border-bottom: 2px solid var(--ink);
-  }
-  #contextName { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--ink); }
+  /* ---------- player: masthead rule, record first ---------- */
+  #topbar { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  #contextName { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #fff; }
   #contextName::before { content: "NOW PLAYING — "; color: var(--ink-dim); }
   .top-btns { gap: 6px; }
-  .round-btn { width: 38px; height: 38px; border-radius: 2px; color: var(--ink); text-decoration: none; }
+  .round-btn { width: 38px; height: 38px; border-radius: 3px; color: #fff; text-decoration: none; }
 
-  #titleBlock {
-    position: relative; z-index: 40; flex-shrink: 0;
-    display: flex; flex-direction: column;
-    width: 100%; margin: 0 auto; padding: 16px 0 2px;
-  }
-  #trackArtist {
-    order: -1; margin-bottom: 8px;
-    font-size: 12px; font-weight: 800; line-height: 1.5;
-    letter-spacing: 0.16em; text-transform: uppercase;
-  }
+  /* 曲名は左下。明朝の質だけ残して大きさは元の級数に寄せる。
+     長い曲名は省略せず折り返す */
+  #titleBlock { min-width: 0; }
   #trackTitle {
     font-family: var(--serif); font-weight: 700;
-    line-height: 0.98; letter-spacing: -0.02em;
-    overflow-wrap: anywhere; text-wrap: balance;
-    font-size: min(clamp(54px, 16.5vw, 84px), 13dvh);
+    font-size: 32px; line-height: 1.18; letter-spacing: -0.01em;
+    overflow-wrap: anywhere; text-shadow: 0 1px 16px rgba(0,0,0,0.42);
   }
-  #trackTitle.len-s  { font-size: min(clamp(46px, 13.5vw, 72px), 11.5dvh); }
-  #trackTitle.len-m  { font-size: min(clamp(38px, 11vw, 58px), 10dvh); }
-  #trackTitle.len-l  { font-size: min(clamp(30px, 8.5vw, 44px), 8.5dvh); }
-  #trackTitle.len-xl { font-size: min(clamp(24px, 6.8vw, 36px), 7.5dvh); line-height: 1.08; }
-  @keyframes editorial-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  #trackTitle.title-in { animation: editorial-in 260ms ease-out; }
+  #trackTitle.len-s  { font-size: 29px; }
+  #trackTitle.len-m  { font-size: 26px; }
+  #trackTitle.len-l  { font-size: 23px; }
+  #trackTitle.len-xl { font-size: 20px; line-height: 1.25; }
+  @keyframes title-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #trackTitle.title-in { animation: title-in 240ms ease-out; }
   @media (prefers-reduced-motion: reduce) { #trackTitle.title-in { animation: none; } }
-  #deviceWrap { margin-top: 10px; }
+  #trackArtist {
+    margin-top: 5px; font-size: 14px; line-height: 1.5;
+    letter-spacing: 0.03em; overflow-wrap: anywhere;
+    text-shadow: 0 1px 12px rgba(0,0,0,0.40);
+  }
+  #deviceWrap { margin-top: 6px; }
   #deviceBtn {
     font-size: 11px; letter-spacing: 0.08em; color: var(--ink-dim);
     text-decoration: underline; text-underline-offset: 3px;
   }
   #deviceMenu {
-    top: calc(100% + 6px); bottom: auto; margin-bottom: 0;
-    border-radius: 2px; background: var(--panel);
-    border: 1px solid var(--line-strong); box-shadow: none; color: var(--ink);
+    border-radius: 3px; background: rgba(12,12,16,0.92);
+    border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(0,0,0,0.45); color: #fff;
   }
   .device-item { border-radius: 0; }
-  .device-item .dot { background: var(--line-strong); }
-  .device-item .dot.on { background: var(--ink); }
-  .device-refresh { border-radius: 2px; background: transparent; border: 1px solid var(--line-strong); }
-
-  /* 盤の大きさだけ、巨大タイトル分を差し引いて画面内に収める。
-     盤・アーム・グリップの%座標は元のままなので針の角度計算は不変 */
-  @media (max-width: 1023px) {
-    #stage { width: min(118vw, max(230px, calc(100dvh - 410px))); }
-    #stage.compact { width: min(112vw, max(170px, calc(100dvh - 540px))); }
-  }
-  #stageWrap { padding-top: 2px; }
+  .device-item .dot { background: rgba(255,255,255,0.40); }
+  .device-item .dot.on { background: #fff; }
+  .device-refresh { border-radius: 3px; background: transparent; border: 1px solid var(--line-strong); }
 
   /* ---------- player: controls as print ---------- */
-  #bottomBar {
-    max-width: none; margin: 0; padding: 12px 0 10px;
-    border-top: 1px solid var(--ink);
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
-  }
-  #quickBtns { position: static; order: 2; gap: 6px; margin-bottom: 19px; }
-  #bottomFlex > div:first-child { padding-right: 0; }
-  #controls { justify-content: flex-start; gap: 8px; }
+  #bottomBar { border-top: 1px solid var(--line); padding-top: 12px; }
   .ctl { gap: 5px; }
   .ctl .cap { font-size: 9px; letter-spacing: 0.18em; color: var(--ink-dim); }
   .ctl-group { gap: 6px; }
   .oval {
-    height: 48px; width: 48px; border-radius: 2px;
-    background: transparent; border: 1px solid var(--ink);
-    box-shadow: none; color: var(--ink);
+    height: 48px; width: 48px; border-radius: 3px;
+    background: transparent; border: 1px solid var(--line-strong);
+    box-shadow: none; color: #fff;
   }
-  .oval.wide { width: 76px; background: var(--ink); color: var(--on-ink); }
-  .oval.pressed { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-  .quick-btn { width: 36px; height: 48px; border-radius: 2px; color: var(--ink); }
-  .quick-btn.pressed { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .oval.wide { width: 76px; background: #fff; color: #171512; border-color: #fff; }
+  .oval.pressed { background: #fff; color: #171512; border-color: #fff; }
+  .quick-btn { width: 40px; height: 40px; border-radius: 3px; color: #fff; }
+  .quick-btn.pressed { background: #fff; color: #171512; border-color: #fff; }
+  @media (hover: hover) {
+    .oval:not(.wide):not(.pressed):hover, .quick-btn:not(.pressed):hover,
+    .round-btn:hover { background: rgba(255,255,255,0.14); }
+  }
 
   #guide {
-    border-radius: 2px; background: var(--panel);
-    border: 1px solid var(--ink); box-shadow: none;
+    border-radius: 3px; background: var(--panel);
+    border: 1px solid var(--line-strong); box-shadow: none;
   }
   #guide h2 { font-family: var(--serif); font-size: 20px; font-weight: 700; }
-  #guideClose { border-radius: 2px !important; background: transparent !important; border: 1px solid var(--line-strong); color: var(--ink); }
-  .pill-white { border-radius: 2px; background: var(--ink); color: var(--on-ink); box-shadow: none; }
-  .pill-ghost { border-radius: 2px; background: transparent; border: 1px solid var(--line-strong); color: var(--ink); }
+  #guideClose { border-radius: 3px !important; background: transparent !important; border: 1px solid var(--line-strong); color: #fff; }
+  .pill-white { border-radius: 3px; background: #fff; color: #171512; box-shadow: none; }
+  .pill-ghost { border-radius: 3px; background: transparent; border: 1px solid var(--line-strong); color: #fff; }
   #notice {
-    border-radius: 2px; background: var(--ink); color: var(--on-ink);
-    border: 1px solid var(--ink); box-shadow: none; font-size: 13px;
+    border-radius: 3px; background: #fff; color: #171512;
+    border: 1px solid #fff; box-shadow: none; font-size: 13px;
   }
   #fsHint {
-    border-radius: 2px; background: var(--ink); color: var(--on-ink);
+    border-radius: 3px; background: #fff; color: #171512;
     border: none; box-shadow: none; letter-spacing: 0.08em;
   }
-  body.record-only #titleBlock { display: none !important; }
 
   /* ---------- tab bar: footer index ---------- */
   #tabBarWrap { padding: 0 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 10px); }
   #tabBar {
-    width: 100%; border-radius: 0; padding: 0;
+    width: 100%; max-width: 72rem; margin: 0 auto; border-radius: 0; padding: 0;
     background: transparent; border: none; border-top: 1px solid var(--line);
     box-shadow: none; justify-content: space-between;
   }
@@ -512,13 +491,13 @@
     font-size: 12px; letter-spacing: 0.1em; color: var(--ink-dim);
     border-top: 3px solid transparent; margin-top: -1px;
   }
-  .tab-btn.selected { background: transparent; color: var(--ink); box-shadow: none; border-top-color: var(--ink); }
+  .tab-btn.selected { background: transparent; color: #fff; box-shadow: none; border-top-color: #fff; }
 
   /* ---------- browse: index pages ---------- */
   .browse-inner { max-width: 72rem; padding: 0 20px; }
   .browse-head {
     align-items: baseline; padding-bottom: 12px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: 2px solid #fff;
   }
   .browse-head h2 {
     font-family: var(--serif); font-weight: 700; letter-spacing: -0.02em;
@@ -530,13 +509,13 @@
     background: transparent; padding: 6px 1px; min-height: 36px;
     font-size: 13px; letter-spacing: 0.06em; color: var(--ink-dim);
   }
-  .chip.selected { background: transparent; color: var(--ink); box-shadow: none; border-bottom-color: var(--ink); }
+  .chip.selected { background: transparent; color: #fff; box-shadow: none; border-bottom-color: #fff; }
   #searchInput, #artistSearchInput, #detailSearch {
     border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0;
-    background: transparent; padding: 12px 2px; color: var(--ink);
+    background: transparent; padding: 12px 2px; color: #fff;
   }
   #searchInput::placeholder, #artistSearchInput::placeholder, #detailSearch::placeholder { color: var(--ink-dim); }
-  #searchInput:focus, #artistSearchInput:focus, #detailSearch:focus { border-bottom-color: var(--ink); }
+  #searchInput:focus, #artistSearchInput:focus, #detailSearch:focus { border-bottom-color: #fff; }
   .scroll-area { margin-top: 22px; }
   .section-title {
     font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
@@ -544,32 +523,32 @@
   }
   .grid { column-gap: 12px; row-gap: 26px; }
   .tile .cover, .tile.artist .cover {
-    border-radius: 3px; background: rgba(0,0,0,0.14);
+    border-radius: 3px; background: rgba(0,0,0,0.20);
     border: 1px solid var(--line); box-shadow: none;
   }
-  .tile.current .cover { box-shadow: 0 0 0 2px var(--ink); }
+  .tile.current .cover { box-shadow: 0 0 0 2px #fff; }
   .tile .badge {
-    border-radius: 2px; background: var(--ink); color: var(--on-ink);
+    border-radius: 2px; background: #fff; color: #171512;
     letter-spacing: 0.08em; padding: 3px 7px;
   }
   .tile .t-title { margin-top: 9px; }
   .liked-cover { background: #171512; }
   .liked-cover svg { filter: none; }
-  .skeleton .cover { border-radius: 3px; background: var(--line); }
-  .skeleton .bar { border-radius: 0; background: var(--line); }
-  .skeleton .bar.short { background: var(--line); }
+  .skeleton .cover { border-radius: 3px; background: rgba(255,255,255,0.18); }
+  .skeleton .bar { border-radius: 0; background: rgba(255,255,255,0.22); }
+  .skeleton .bar.short { background: rgba(255,255,255,0.16); }
 
   /* ---------- detail ---------- */
   .back-btn {
     border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0;
-    background: transparent; padding: 6px 2px; color: var(--ink); letter-spacing: 0.06em;
+    background: transparent; padding: 6px 2px; color: #fff; letter-spacing: 0.06em;
   }
   .detail-head {
     margin-top: 22px; align-items: flex-end; gap: 18px;
-    padding-bottom: 18px; border-bottom: 2px solid var(--ink);
+    padding-bottom: 18px; border-bottom: 2px solid #fff;
   }
   .detail-cover {
-    width: 96px; border-radius: 3px; background: rgba(0,0,0,0.14);
+    width: 96px; border-radius: 3px; background: rgba(0,0,0,0.20);
     border: 1px solid var(--line); box-shadow: none;
   }
   .detail-head h2 {
@@ -578,8 +557,8 @@
   }
   .detail-sub { margin-top: 8px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
   .play-all {
-    width: 54px; height: 54px; border-radius: 2px;
-    background: var(--ink); color: var(--on-ink); box-shadow: none;
+    width: 54px; height: 54px; border-radius: 3px;
+    background: #fff; color: #171512; box-shadow: none;
   }
   .track-row {
     border-radius: 0; padding: 11px 2px;
@@ -591,18 +570,18 @@
     width: 28px; height: 28px; line-height: 28px;
     display: flex; align-items: center; justify-content: center;
   }
-  .track-row.current .idx { background: var(--ink); color: var(--on-ink); }
+  .track-row.current .idx { background: #fff; color: #171512; }
   .row-cover {
-    width: 46px; border-radius: 2px; background: rgba(0,0,0,0.14);
+    width: 46px; border-radius: 3px; background: rgba(0,0,0,0.20);
     border: 1px solid var(--line); box-shadow: none;
   }
   .track-row .r-title { font-size: 15px; }
   .more-btn {
-    border-radius: 2px; background: transparent;
-    border: 1px solid var(--line-strong); color: var(--ink); padding: 10px 22px;
+    border-radius: 3px; background: transparent;
+    border: 1px solid var(--line-strong); color: #fff; padding: 10px 22px;
   }
 
-  /* ---------- sheets: printed matter ---------- */
+  /* ---------- sheets: printed matter on the vivid field ---------- */
   .sheet-backdrop { background: rgba(20,19,16,0.48); }
   .sheet {
     background: #f7f4ec; color: #171512;
@@ -614,51 +593,38 @@
   .sheet-head h2 { font-family: var(--serif); font-size: 26px; font-weight: 700; }
   .sheet .dim { color: rgba(23,21,18,0.66); }
   .sheet a { color: #1d4ed8; }
-  .sheet-close { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .sheet-close { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
   .field-label { letter-spacing: 0.12em; }
   .text-input {
-    border-radius: 2px; background: rgba(255,255,255,0.55);
+    border-radius: 3px; background: rgba(255,255,255,0.55);
     border: 1px solid rgba(23,21,18,0.45); color: #171512;
   }
   .text-input::placeholder { color: rgba(23,21,18,0.45); }
-  .copy-btn { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .login-btn { border-radius: 2px; background: #171512; color: #f7f4ec; box-shadow: none; letter-spacing: 0.04em; }
-  .bg-auto { border-radius: 2px; background: #171512; color: #f7f4ec; border: 1px solid #171512; }
+  .copy-btn { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .login-btn { border-radius: 3px; background: #171512; color: #f7f4ec; box-shadow: none; letter-spacing: 0.04em; }
+  .bg-auto { border-radius: 3px; background: #171512; color: #f7f4ec; border: 1px solid #171512; }
   .bg-auto .sub { color: rgba(247,244,236,0.72); }
-  .swatch { width: 42px; height: 42px; border-radius: 2px; box-shadow: none; border: 1px solid rgba(23,21,18,0.35); }
-  .color-pick { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .danger-btn { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .setting-toggle { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.35); color: inherit; }
+  .swatch { width: 42px; height: 42px; border-radius: 3px; box-shadow: none; border: 1px solid rgba(23,21,18,0.35); }
+  .color-pick { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .danger-btn { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
+  .setting-toggle { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.35); color: inherit; }
   .setting-toggle .toggle-state {
-    border-radius: 2px; background: transparent;
+    border-radius: 3px; background: transparent;
     border: 1px solid rgba(23,21,18,0.45); color: rgba(23,21,18,0.66);
   }
   .setting-toggle.pressed .toggle-state { background: #171512; color: #f7f4ec; border-color: #171512; }
-  .noise-volume { border-radius: 2px; background: transparent; border: 1px solid rgba(23,21,18,0.35); }
+  .noise-volume { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.35); }
   .noise-volume input[type="range"] { accent-color: #171512; }
 
-  /* ---------- desktop: text left, record right ---------- */
+  /* ---------- desktop: record centered, title bottom-left ---------- */
   @media (min-width: 1024px) {
-    #playerView {
-      display: grid; padding: 0 44px; column-gap: 48px;
-      grid-template-columns: minmax(360px, 42%) 1fr;
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
-    }
-    #topbar { grid-column: 1 / -1; grid-row: 1; }
-    #titleBlock { grid-column: 1; grid-row: 2; align-self: center; padding: 0 0 24px; }
-    #trackTitle { font-size: min(clamp(64px, 7.2vw, 118px), 17dvh); }
-    #trackTitle.len-s  { font-size: min(clamp(56px, 6vw, 96px), 15dvh); }
-    #trackTitle.len-m  { font-size: min(clamp(46px, 4.8vw, 76px), 13dvh); }
-    #trackTitle.len-l  { font-size: min(clamp(36px, 3.6vw, 58px), 11dvh); }
-    #trackTitle.len-xl { font-size: min(clamp(28px, 2.8vw, 44px), 10dvh); }
-    #stageWrap { grid-column: 2; grid-row: 2 / 5; }
-    #guide { grid-column: 1; grid-row: 3; width: 100%; margin: 0 0 12px; }
-    #notice { position: absolute; left: 44px; bottom: 118px; margin: 0; }
-    #bottomBar { grid-column: 1; grid-row: 4; }
+    #trackTitle { font-size: 40px; }
+    #trackTitle.len-s  { font-size: 36px; }
+    #trackTitle.len-m  { font-size: 32px; }
+    #trackTitle.len-l  { font-size: 28px; }
+    #trackTitle.len-xl { font-size: 24px; }
     .oval { width: 52px; }
     .oval.wide { width: 84px; }
-    .quick-btn { width: 40px; }
-    body.record-only #stageWrap { grid-column: 1 / -1; grid-row: 2 / 5; }
     #tabBarWrap { padding-left: 44px; padding-right: 44px; }
     #tabBar { justify-content: flex-start; gap: 36px; }
     .browse-inner { padding: 0 44px; }
@@ -695,22 +661,6 @@
             </svg>
           </button>
         </div>
-      </div>
-
-      <div id="titleBlock">
-          <h1 id="trackTitle">針を落とそう</h1>
-          <p id="trackArtist" class="dim">下のタブからレコードを選ぶと、ここで回り始めます。</p>
-          <div id="deviceWrap" style="display:none">
-            <button id="deviceBtn" type="button" aria-label="再生デバイスを選ぶ" aria-expanded="false" class="dim shadow-text">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none" />
-                <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
-              </svg>
-              <span id="deviceName">デバイスを選ぶ</span>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
-            <div id="deviceMenu" style="display:none"></div>
-          </div>
       </div>
 
       <div id="stageWrap">
@@ -798,6 +748,22 @@
             </svg>
           </button>
         </div>
+        <div id="bottomFlex">
+          <div id="titleBlock">
+            <h1 id="trackTitle">針を落とそう</h1>
+            <p id="trackArtist" class="dim">下のタブからレコードを選ぶと、ここで回り始めます。</p>
+            <div id="deviceWrap" style="display:none">
+            <button id="deviceBtn" type="button" aria-label="再生デバイスを選ぶ" aria-expanded="false" class="dim shadow-text">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 10v4h3l5 4V6l-5 4H4z" fill="currentColor" stroke="none" />
+                <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" />
+              </svg>
+              <span id="deviceName">デバイスを選ぶ</span>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <div id="deviceMenu" style="display:none"></div>
+          </div>
+          </div>
         <div id="controls">
             <div class="ctl">
               <button id="playBtn" type="button" class="oval wide" aria-label="再生"></button>
@@ -825,6 +791,7 @@
                 <span class="cap dim shadow-text">NEXT</span>
               </div>
             </div>
+        </div>
         </div>
       </div>
       <p id="fsHint" aria-hidden="true">背景タップで戻る</p>
@@ -1420,50 +1387,52 @@ function rawBg() {
   return bgMode === "auto" ? (autoColor || hexToRgb("#f59e0b")) : hexToRgb(bgColor);
 }
 function applyBg() {
-  var rgb = rawBg(), r = rgb[0], g = rgb[1], b = rgb[2];
-  // エディトリアル: ジャケット色は紙面に薄く敷く程度まで落とす。
-  // 彩度を半分ほど抜いてから白へ寄せた「色のついた紙」が地になる。
-  // 手動で濃い色を選んだときだけ、その色の濃い地＋白い文字に切り替える。
-  var gray = (r + g + b) / 3;
-  var dr = r * 0.55 + gray * 0.45, dg = g * 0.55 + gray * 0.45, db = b * 0.55 + gray * 0.45;
-  function mixWhite(f) {
-    return "rgb(" + Math.round(dr + (255 - dr) * f) + "," + Math.round(dg + (255 - dg) * f) + "," + Math.round(db + (255 - db) * f) + ")";
+  var rgb = rawBg();
+  // ジャケット色のグラデーション: 上が明るく鮮やかで、下へ暗く沈む。
+  // 色相と彩度はそのまま、明度だけを段階的に落とすので、どの色でも
+  // 「その色の地」になる。明るい色でも白文字が読めるよう上端に上限を付ける。
+  var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  var h = 0;
+  if (d > 0) {
+    if (mx === r) h = ((g - b) / d) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
   }
-  var lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  var darkField = bgMode !== "auto" && lum < 0.62;
-  var top, base, baseRgb;
-  if (darkField) {
-    top = shade(rgb, 0.72); base = shade(rgb, 0.46);
-    baseRgb = [Math.round(r * 0.46), Math.round(g * 0.46), Math.round(b * 0.46)];
-  } else {
-    top = mixWhite(0.86); base = mixWhite(0.76);
-    baseRgb = [Math.round(dr + (255 - dr) * 0.76), Math.round(dg + (255 - dg) * 0.76), Math.round(db + (255 - db) * 0.76)];
+  var l = (mx + mn) / 2;
+  var sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  sat = Math.min(1, sat * 1.06);
+  // 白っぽい色は明度を落とすと彩度が暴れて茶色くなるので弱める
+  if (l > 0.7) sat *= Math.max(0.35, (1 - l) / 0.3);
+  function hslRgb(light) {
+    var c = (1 - Math.abs(2 * light - 1)) * sat;
+    var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    var m = light - c / 2, rr, gg, bb;
+    if (h < 60) { rr = c; gg = x; bb = 0; }
+    else if (h < 120) { rr = x; gg = c; bb = 0; }
+    else if (h < 180) { rr = 0; gg = c; bb = x; }
+    else if (h < 240) { rr = 0; gg = x; bb = c; }
+    else if (h < 300) { rr = x; gg = 0; bb = c; }
+    else { rr = c; gg = 0; bb = x; }
+    return [Math.round((rr + m) * 255), Math.round((gg + m) * 255), Math.round((bb + m) * 255)];
   }
+  function css(c) { return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")"; }
+  var top = hslRgb(Math.min(l * 0.88, 0.56));
+  var peak = hslRgb(Math.min(l, 0.62));
+  var mid = hslRgb(Math.min(l * 0.5, 0.32));
+  var baseRgb = hslRgb(Math.min(l * 0.25, 0.17));
+  var base = css(baseRgb);
   var gradient = [
     // 下端フェード: 90%以降は--bg-baseの単色で平らに終わる。
     // iOSホーム画面アプリで描画領域の下に出る単色帯(html/body背景)と
     // 同じ色なので、境界の継ぎ目が見えない
     "linear-gradient(180deg, rgba(" + baseRgb[0] + "," + baseRgb[1] + "," + baseRgb[2] + ",0) 79%, " + base + " 90%, " + base + " 100%)",
-    "linear-gradient(180deg, " + top + " 0%, " + base + " 100%)"
+    "linear-gradient(180deg, " + css(top) + " 0%, " + css(peak) + " 34%, " + css(mid) + " 74%, " + base + " 100%)"
   ].join(",");
   var root = document.documentElement.style;
   root.setProperty("--bg-gradient", gradient);
   root.setProperty("--bg-base", base);
-  if (darkField) {
-    root.setProperty("--ink", "#f5f2ea");
-    root.setProperty("--on-ink", "#171512");
-    root.setProperty("--ink-dim", "rgba(245,242,234,0.66)");
-    root.setProperty("--line", "rgba(245,242,234,0.30)");
-    root.setProperty("--line-strong", "rgba(245,242,234,0.72)");
-    root.setProperty("--panel", "rgba(0,0,0,0.45)");
-  } else {
-    root.setProperty("--ink", "#171512");
-    root.setProperty("--on-ink", "#f7f4ec");
-    root.setProperty("--ink-dim", "rgba(23,21,18,0.62)");
-    root.setProperty("--line", "rgba(23,21,18,0.26)");
-    root.setProperty("--line-strong", "rgba(23,21,18,0.72)");
-    root.setProperty("--panel", "rgba(255,255,255,0.66)");
-  }
   $("label").style.background = shade(rgb, 0.92);
   var themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", base);
@@ -1575,8 +1544,8 @@ function renderPlayer() {
   $("contextName").textContent = contextLabel();
   updateVinylNoise();
 
-  // 曲名は表紙の見出し。長さで級数を変え、省略せず折り返す。
-  // 曲が変わったときだけ、表紙が差し替わる短い動きを付ける
+  // 曲名は左下。長さで級数を変え、省略せず折り返す。
+  // 曲が変わったときだけ短い動きを付ける
   function setCoverTitle(name, explicit) {
     var t = $("trackTitle"), n = name.length;
     var changed = t.getAttribute("data-title") !== name;
