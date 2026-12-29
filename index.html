@@ -2540,7 +2540,10 @@ function liftNeedle() {
   if (playback && playback.track) pauseNow();
   else { override = { playing: false, at: Date.now() }; renderPlayer(); }
 }
-function dropNeedle(f) {
+/* forceSeek はキーボードの左右キー専用。針ドラッグで溝に落とした
+   ときは、停止中なら落とした溝の位置ではなく止めた位置から再開する
+   （外周に落とすたび曲頭に戻ってしまうのを防ぐ）。 */
+function dropNeedle(f, forceSeek) {
   if (!playback || !playback.track || !playback.track.duration) return;
   preserveSelection(playback.track.uri);
   var duration = playback.track.duration;
@@ -2556,9 +2559,9 @@ function dropNeedle(f) {
       } else setTimeout(pollPlayer, 600);
     });
   } else {
-    // 止めた位置の近くに落としたらそのまま途中から、離れた溝に落としたらその位置から再開
+    // 停止中に溝へ戻したら、落とした位置によらず止めた位置から再開する
     var frozen = frozenMs !== null ? frozenMs : getProgress();
-    var resumeMs = Math.abs(targetMs - frozen) > Math.max(3000, duration * 0.02) ? targetMs : Math.round(frozen);
+    var resumeMs = forceSeek ? targetMs : Math.round(frozen);
     if (resumeMs > duration - 1500) resumeMs = 0;
     frozenMs = resumeMs;
     needleFraction = duration ? resumeMs / duration : 0;
@@ -2568,12 +2571,28 @@ function dropNeedle(f) {
 function initGrip() {
   var grip = $("grip");
   var grabOffset = { x: 0, y: 0 };
+  /* ドラッグ開始時点の状態。ドラッグ中は針の見た目だけを追随させ、
+     再生状態（停止・再生・シーク）は一切変更しない。判定は指を
+     離した時点の位置と、途中で右（レスト方向）へ行ったかどうかで
+     行う。右へ行ってから溝へ戻して離すのは「止めるのをやめた」
+     操作なので、再生中なら何もしない（APIを呼ばない）。以前は
+     溝に戻して離すと針の見た目の位置へシークが発火し、針が外周に
+     あると曲頭に戻ったり、数秒飛んで途切れたりしていた。 */
+  var dragStart = null;
+  function angleOf(p) {
+    return Math.atan2(p.y - PIVOT.y, p.x - PIVOT.x) * 180 / Math.PI;
+  }
   grip.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     try { grip.setPointerCapture(e.pointerId); } catch (err) {}
     var p = stagePoint(e), n = needlePoint();
     grabOffset = { x: n.x - p.x, y: n.y - p.y };
     dragPos = snapDrag(n);
+    dragStart = {
+      wasPlaying: effectivePlaying(),
+      startAngle: angleOf(dragPos),
+      minAngle: angleOf(dragPos)
+    };
     renderArm(false);
   });
   var latestP = null;
@@ -2581,6 +2600,10 @@ function initGrip() {
     if (!dragPos) return;
     var p = stagePoint(e);
     latestP = { x: p.x + grabOffset.x, y: p.y + grabOffset.y };
+    // 右へどれだけ行ったかは描画の間引きに頼らずここで記録する
+    if (dragStart) {
+      dragStart.minAngle = Math.min(dragStart.minAngle, angleOf(snapDrag(latestP)));
+    }
     if (!dragRaf) {
       dragRaf = requestAnimationFrame(function () {
         dragRaf = 0;
@@ -2593,21 +2616,39 @@ function initGrip() {
     e.preventDefault(); e.stopPropagation();
     if (!playback || !playback.track) return;
     var f = currentFraction() + (e.key === "ArrowRight" ? 0.02 : -0.02);
-    dropNeedle(Math.max(0, Math.min(0.99, f)));
+    dropNeedle(Math.max(0, Math.min(0.99, f)), true);
   });
   function finish(e, cancelled) {
     if (!dragPos) return;
     var raw = stagePoint(e);
     var p = cancelled ? dragPos : snapDrag({ x: raw.x + grabOffset.x, y: raw.y + grabOffset.y });
+    var start = dragStart;
     dragPos = null;
+    dragStart = null;
     if (dragRaf) cancelAnimationFrame(dragRaf);
     dragRaf = 0;
     armAnimUntil = Date.now() + 700;
     if (cancelled) { renderPlayer(); return; }
-    if (isLiftZone(p)) liftNeedle();
-    else {
-      var dist = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
-      dropNeedle(Math.max(0, Math.min(1, (GROOVE_OUTER - dist) / (GROOVE_OUTER - GROOVE_INNER))));
+    if (isLiftZone(p)) {
+      // レスト側で離したら停止。すでに止まっているならAPIを呼ばず、
+      // 止めた位置（frozenMs）もそのまま残す
+      if (effectivePlaying()) liftNeedle();
+    } else if (effectivePlaying()) {
+      /* 溝側で離して再生中の場合、シークするのは「再生中の針を
+         右へ行かずにそのまま左（内側）へ大きく動かした」ときだけ。
+         右へ行って戻した・掴んでほぼ同じ場所で離した・停止中に
+         掴んで再生が始まっていた、のいずれも再生継続として
+         何もしない。針は元の溝の位置へ戻る。 */
+      var movedRight = start && start.minAngle < start.startAngle - 2.5;
+      var movedInner = start && angleOf(p) > start.startAngle + 2;
+      if (start && start.wasPlaying && !movedRight && movedInner) {
+        var dist = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
+        dropNeedle(Math.max(0, Math.min(1, (GROOVE_OUTER - dist) / (GROOVE_OUTER - GROOVE_INNER))));
+      }
+    } else {
+      // 停止中に溝へ戻したら止めた位置から再開（dropNeedle側で判定）
+      var dist2 = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
+      dropNeedle(Math.max(0, Math.min(1, (GROOVE_OUTER - dist2) / (GROOVE_OUTER - GROOVE_INNER))));
     }
     renderPlayer();
   }
