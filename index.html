@@ -822,6 +822,32 @@
     .oval { transition: none; }
   }
 </style>
+<style>
+  /* ============================================================
+     2026-12-29 修正: アイコンはボタンの中へ / 遷移なし / 軽量化
+     ============================================================ */
+  /* 操作ボタン: 厚みと影の立体感はそのまま、アイコンは中に入れる */
+  #controls { padding-bottom: 2px; }
+  .oval svg {
+    position: static; transform: none; width: 17px; height: 17px;
+    color: rgba(255,255,255,0.92); filter: none;
+  }
+  .oval:active svg { transform: none; }
+  body.md-layout #quickBtns { bottom: 74px; }
+  @media (max-height: 500px) { body.md-layout #quickBtns { bottom: 62px; } }
+
+  /* ページ遷移スライドは廃止 */
+  #playerView, #browseView { transition: none; }
+
+  /* 軽量化: ぼかしを弱め、スリーブの入場アニメーションを外す */
+  #tabBar {
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+    backdrop-filter: blur(10px) saturate(1.2);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 20px rgba(0,0,0,0.30);
+  }
+  #jacketBackdrop img { filter: blur(22px) saturate(1.2) brightness(0.72); }
+  body.md-layout #sleeve { animation: none; box-shadow: 0 18px 40px rgba(0,0,0,0.42); }
+</style>
 </head>
 <body>
 <div id="app">
@@ -860,88 +886,42 @@
           <div id="labelSheen" aria-hidden="true"><span class="sheen"></span></div>
           <svg id="armSvg" viewBox="0 0 100 100" aria-hidden="true">
             <defs>
-              <linearGradient id="armTube" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#33373e" />
-                <stop offset="22%" stop-color="#9aa0a9" />
-                <stop offset="42%" stop-color="#f6f7f9" />
-                <stop offset="56%" stop-color="#c7ccd4" />
-                <stop offset="78%" stop-color="#646a73" />
-                <stop offset="100%" stop-color="#22252b" />
+              <linearGradient id="armTube" gradientUnits="userSpaceOnUse" x1="70.9" y1="0" x2="76.3" y2="0">
+                <stop offset="0%" stop-color="#555a61" />
+                <stop offset="30%" stop-color="#c9ced6" />
+                <stop offset="48%" stop-color="#f4f5f7" />
+                <stop offset="66%" stop-color="#aeb4bd" />
+                <stop offset="100%" stop-color="#4b5057" />
               </linearGradient>
-              <linearGradient id="armBlock" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#26272c" />
-                <stop offset="20%" stop-color="#15161a" />
-                <stop offset="58%" stop-color="#0a0a0c" />
-                <stop offset="100%" stop-color="#1d1e23" />
+              <linearGradient id="armBlock" gradientUnits="userSpaceOnUse" x1="67.9" y1="0" x2="76.1" y2="0">
+                <stop offset="0%" stop-color="#232429" />
+                <stop offset="45%" stop-color="#101114" />
+                <stop offset="100%" stop-color="#1b1c20" />
               </linearGradient>
               <linearGradient id="armShell" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#232429" />
-                <stop offset="24%" stop-color="#3a3b42" />
-                <stop offset="52%" stop-color="#131418" />
-                <stop offset="100%" stop-color="#26272d" />
+                <stop offset="0%" stop-color="#1e1f24" />
+                <stop offset="45%" stop-color="#121316" />
+                <stop offset="100%" stop-color="#1a1b1f" />
               </linearGradient>
-              <radialGradient id="armPivot" cx="35%" cy="30%" r="80%">
-                <stop offset="0%" stop-color="#6d727b" />
-                <stop offset="42%" stop-color="#2b2d33" />
-                <stop offset="100%" stop-color="#0a0a0c" />
-              </radialGradient>
-              <radialGradient id="armMetal" cx="35%" cy="30%" r="80%">
-                <stop offset="0%" stop-color="#f4f5f7" />
-                <stop offset="48%" stop-color="#9ba0a8" />
-                <stop offset="100%" stop-color="#3a3e45" />
-              </radialGradient>
-              <filter id="armSoftShadow" x="-40%" y="-20%" width="180%" height="140%">
-                <feGaussianBlur stdDeviation="0.55" />
-              </filter>
-              <filter id="armTinyBlur" x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="0.28" />
-              </filter>
             </defs>
-            <g>
-              <!-- MD Vinyl風: 半透明の円形台座。アームレストは置かず、
-                   右端の休止位置でそのまま止まる -->
-              <ellipse cx="80" cy="17.7" rx="6.2" ry="1.05" fill="rgba(0,0,0,0.28)" filter="url(#armTinyBlur)" />
-              <circle cx="80" cy="10" r="7.4" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.20)" stroke-width="0.25" />
-              <circle cx="80" cy="10" r="6.1" fill="rgba(0,0,0,0.10)" stroke="rgba(255,255,255,0.10)" stroke-width="0.2" />
-              <path d="M 74.6 6.2 a 7.4 7.4 0 0 1 3.6 -3.2" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="0.34" stroke-linecap="round" />
-              <circle id="restDot" cx="86" cy="64" r="0.5" fill="#7d838d" opacity="0" />
-            </g>
-            <g id="armGroup" style="transform-box: view-box; transform-origin: 80px 10px;">
-              <g opacity="0.30" transform="translate(0.7 1.25)" filter="url(#armSoftShadow)">
-                <line x1="80" y1="8" x2="80" y2="62" stroke="#000" stroke-width="1.7" stroke-linecap="round" />
-                <rect x="75.9" y="1.4" width="8.2" height="7.4" rx="1.1" fill="#000" />
-                <rect x="77.9" y="52.8" width="4.2" height="10" rx="1" fill="#000" transform="rotate(13 80 64)" />
-              </g>
-              <!-- 細い銀のアーム -->
-              <polygon points="79.48,8.5 80.52,8.5 80.38,53.5 79.62,53.5" fill="url(#armTube)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" stroke-linejoin="round" />
-              <line x1="79.86" y1="10" x2="79.94" y2="52" stroke="rgba(255,255,255,0.65)" stroke-width="0.18" stroke-linecap="round" />
-              <line x1="80.42" y1="10" x2="80.3" y2="52" stroke="rgba(0,0,0,0.35)" stroke-width="0.14" stroke-linecap="round" />
-              <rect x="79.25" y="7.8" width="1.5" height="2.6" rx="0.6" fill="#101114" stroke="rgba(255,255,255,0.14)" stroke-width="0.16" />
-              <!-- 黒いブロック状ピボット -->
-              <rect x="78.5" y="0.25" width="4" height="1.5" rx="0.7" fill="#1d1e23" stroke="rgba(255,255,255,0.14)" stroke-width="0.18" />
-              <line x1="78.9" y1="0.55" x2="82.1" y2="0.55" stroke="rgba(255,255,255,0.28)" stroke-width="0.2" stroke-linecap="round" />
-              <rect x="75.9" y="1.4" width="8.2" height="7.4" rx="1.1" fill="url(#armBlock)" stroke="rgba(255,255,255,0.14)" stroke-width="0.2" />
-              <polygon points="76.6,1.4 83.4,1.4 82.6,2.6 77.4,2.6" fill="rgba(255,255,255,0.13)" />
-              <rect x="76.25" y="1.9" width="0.7" height="6.4" rx="0.35" fill="rgba(255,255,255,0.10)" />
-              <line x1="76.4" y1="7.95" x2="83.6" y2="7.95" stroke="rgba(0,0,0,0.55)" stroke-width="0.25" stroke-linecap="round" />
-              <line x1="76.4" y1="8.22" x2="83.6" y2="8.22" stroke="rgba(255,255,255,0.10)" stroke-width="0.14" stroke-linecap="round" />
-              <circle cx="80" cy="10" r="1.9" fill="url(#armPivot)" stroke="rgba(255,255,255,0.18)" stroke-width="0.2" />
-              <circle cx="80" cy="10" r="1.05" fill="#101114" stroke="rgba(0,0,0,0.55)" stroke-width="0.16" />
-              <circle cx="80" cy="10" r="0.38" fill="url(#armMetal)" />
-              <!-- 黒いヘッドシェル -->
-              <g transform="translate(80 64) rotate(13)">
-                <path d="M 1.8 -9.8 q 2.4 0.2 2.9 1.9" fill="none" stroke="#3c4048" stroke-width="0.45" stroke-linecap="round" />
-                <path d="M 1.8 -9.8 q 2.4 0.2 2.9 1.9" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="0.14" stroke-linecap="round" />
-                <rect x="-1.05" y="-12.6" width="2.1" height="1.8" rx="0.6" fill="#101114" stroke="rgba(255,255,255,0.14)" stroke-width="0.16" />
-                <rect x="-1.85" y="-11.2" width="3.7" height="9.4" rx="0.9" fill="url(#armShell)" stroke="rgba(255,255,255,0.16)" stroke-width="0.2" />
-                <rect x="-1.5" y="-10.8" width="0.55" height="8.6" rx="0.28" fill="rgba(255,255,255,0.12)" />
-                <line x1="-1.55" y1="-2.45" x2="1.55" y2="-2.45" stroke="rgba(255,255,255,0.18)" stroke-width="0.2" stroke-linecap="round" />
-                <circle cx="-0.95" cy="-9.9" r="0.3" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.1" />
-                <circle cx="0.95" cy="-9.9" r="0.3" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.1" />
-                <rect x="-1.35" y="-2.1" width="2.7" height="2.2" rx="0.6" fill="#0c0c0e" stroke="rgba(255,255,255,0.14)" stroke-width="0.16" />
-                <ellipse cx="0.5" cy="1.55" rx="0.8" ry="0.22" fill="rgba(0,0,0,0.32)" filter="url(#armTinyBlur)" />
-                <line x1="-0.15" y1="0.1" x2="0.25" y2="0.95" stroke="#c9ccd2" stroke-width="0.38" stroke-linecap="round" />
-                <polygon points="0.25,0.8 0.55,1.18 0.25,1.5 -0.02,1.18" fill="#eceef0" stroke="rgba(0,0,0,0.35)" stroke-width="0.1" stroke-linejoin="round" />
+            <!-- 半透明の円形台座だけ。影もアームレストも置かない -->
+            <circle cx="72" cy="10" r="7.8" fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.16)" stroke-width="0.25" />
+            <circle cx="72" cy="10" r="6.4" fill="rgba(0,0,0,0.08)" stroke="rgba(255,255,255,0.07)" stroke-width="0.2" />
+            <g id="armGroup" style="transform-box: view-box; transform-origin: 72px 10px;">
+              <!-- 太めの銀パイプ。下端は黒い接続部の中まで入れて繋げる -->
+              <polygon points="70.95,11.09 73.05,10.91 76.20,50.12 74.40,50.28" fill="url(#armTube)" />
+              <!-- ピボット下の黒い接続部 -->
+              <rect x="70.85" y="9.6" width="2.3" height="4.6" rx="0.6" fill="#101114" />
+              <!-- 黒いブロック状ピボット＋上の小さい円柱 -->
+              <rect x="70.5" y="2.3" width="3" height="2.3" rx="0.55" fill="#17181b" />
+              <ellipse cx="72" cy="2.35" rx="1.5" ry="0.5" fill="#26272c" />
+              <rect x="67.9" y="4.4" width="8.2" height="5.8" rx="0.7" fill="url(#armBlock)" />
+              <!-- 黒い接続部→黒い長方形ヘッドシェル（小さい突起1つ） -->
+              <g transform="translate(72 60) rotate(20)">
+                <rect x="-1.1" y="-12" width="2.2" height="4.4" rx="0.6" fill="#0f1013" />
+                <rect x="-1.75" y="-8.4" width="3.5" height="7.7" rx="0.75" fill="url(#armShell)" />
+                <rect x="0.55" y="-1.5" width="0.65" height="1.9" rx="0.3" fill="#0c0c0e" />
+                <line x1="-0.2" y1="-0.7" x2="0" y2="0.15" stroke="#2a2c30" stroke-width="0.35" stroke-linecap="round" />
               </g>
             </g>
           </svg>
@@ -1685,7 +1665,7 @@ function extractColor(url) {
 
 /* ---------------- turntable geometry ---------------- */
 var CENTER = { x: 30, y: 50 }, GROOVE_OUTER = 41, GROOVE_INNER = 25.5;
-var PIVOT = { x: 80, y: 10 }, ARM_LEN = 54, REST = { x: 86, y: 64 }, LIFT_ANGLE = 93;
+var PIVOT = { x: 72, y: 10 }, ARM_LEN = 50, REST = { x: 78.1, y: 59.6 }, LIFT_ANGLE = 88;
 var REST_ANGLE = Math.atan2(REST.y - PIVOT.y, REST.x - PIVOT.x) * 180 / Math.PI;
 function groovePoint(fraction) {
   var r = GROOVE_OUTER + (GROOVE_INNER - GROOVE_OUTER) * fraction;
@@ -1736,7 +1716,6 @@ function renderArm(animate) {
   grip.style.transition = animate && !dragPos ? "left 650ms cubic-bezier(.4,0,.2,1), top 650ms cubic-bezier(.4,0,.2,1)" : "none";
   grip.style.left = needle.x + "%"; grip.style.top = needle.y + "%";
   grip.setAttribute("aria-valuenow", String(Math.round(currentFraction() * 100)));
-  $("restDot").setAttribute("fill", dragPos && isLiftZone(dragPos) ? "#e4e4e7" : "#7d838d");
 }
 var prevOnRecord = false;
 function renderDiscAndArm() {
@@ -3242,10 +3221,8 @@ function closeDetail() {
 }
 
 /* ---------------- tabs ---------------- */
-var viewAnimTimer = 0;
 function switchTab(tab) {
   if (tab !== "player" && recordOnly) setRecordOnly(false);
-  var prev = currentTab;
   currentTab = tab;
   $("tabPlayer").classList.toggle("selected", tab === "player");
   $("tabPlayer").setAttribute("aria-pressed", String(tab === "player"));
@@ -3253,40 +3230,9 @@ function switchTab(tab) {
   $("tabBrowse").setAttribute("aria-pressed", String(tab === "browse"));
   if (tab === "browse" && !openItem) renderBrowse();
   schedulePoll();
-  var player = $("playerView"), browse = $("browseView");
-  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prev === tab || reduceMotion) {
-    clearTimeout(viewAnimTimer);
-    player.style.display = tab === "player" ? "" : "none";
-    browse.style.display = tab === "browse" ? "flex" : "none";
-    player.style.transform = ""; player.style.opacity = ""; player.style.zIndex = "";
-    browse.style.transform = ""; browse.style.opacity = ""; browse.style.zIndex = "";
-    return;
-  }
-  // プレイヤー→選択は右から、選択→プレイヤーは左から入ってくる。
-  // 出ていく画面は少しだけ逆へ流れて薄くなる（ぬるっとした遷移）
-  var incoming = tab === "browse" ? browse : player;
-  var outgoing = tab === "browse" ? player : browse;
-  var dir = tab === "browse" ? 1 : -1;
-  clearTimeout(viewAnimTimer);
-  incoming.style.display = tab === "browse" ? "flex" : "";
-  outgoing.style.display = prev === "browse" ? "flex" : "";
-  incoming.style.zIndex = "3"; outgoing.style.zIndex = "2";
-  incoming.style.transition = "none"; outgoing.style.transition = "none";
-  incoming.style.transform = "translateX(" + (dir * 100) + "%)";
-  incoming.style.opacity = "1";
-  outgoing.style.transform = "translateX(0)";
-  outgoing.style.opacity = "1";
-  void incoming.offsetWidth;
-  incoming.style.transition = ""; outgoing.style.transition = "";
-  incoming.style.transform = "translateX(0)";
-  outgoing.style.transform = "translateX(" + (-dir * 28) + "%)";
-  outgoing.style.opacity = "0.55";
-  viewAnimTimer = setTimeout(function () {
-    outgoing.style.display = "none";
-    outgoing.style.transform = ""; outgoing.style.opacity = ""; outgoing.style.zIndex = "";
-    incoming.style.transform = ""; incoming.style.zIndex = "";
-  }, 540);
+  // 遷移アニメーションなしで即切り替える（もたつきと帯の原因だった）
+  $("playerView").style.display = tab === "player" ? "" : "none";
+  $("browseView").style.display = tab === "browse" ? "flex" : "none";
 }
 
 /* ---------------- setup / settings ---------------- */
