@@ -376,265 +376,6 @@
   .noise-volume-caps { display: flex; justify-content: space-between; font-size: 11px; }
 </style>
 
-<style>
-  /* ============================================================
-     HYBRID — 配置と背景は最初の版（巨大レコード上部・曲名左下・
-     ジャケット色グラデーション）に戻し、エディトリアル版で
-     好評だったボタンの感じ（罫線と文字、小さい角丸の四角、
-     主操作だけ白）と明朝見出し、スリーブの規律を白文字で残す。
-     盤・針の内部座標/当たり判定は上の元の定義のまま一切触らない。
-     ============================================================ */
-  :root {
-    --ink: #ffffff;
-    --on-ink: #171512;
-    --ink-dim: rgba(255,255,255,0.74);
-    --line: rgba(255,255,255,0.30);
-    --line-strong: rgba(255,255,255,0.78);
-    --panel: rgba(10,10,14,0.52);
-    --serif: Georgia, "Times New Roman", "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", "Noto Serif JP", serif;
-  }
-  ::selection { background: #fff; color: #171512; }
-  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  #grip:focus-visible { outline-color: #fff; }
-  .glass-soft { background: transparent; border: 1px solid var(--line-strong); box-shadow: none; }
-  .shadow-text { text-shadow: 0 1px 14px rgba(0,0,0,0.38); }
-  .dim { color: var(--ink-dim); }
-  .explicit-badge { background: #fff; color: #171512; border-radius: 2px; font-size: 0.4em; padding: 0.14em 0.46em; }
-  .tile .explicit-badge, .track-row .explicit-badge { border-radius: 2px; }
-
-  /* ---------- player: masthead rule, record first ---------- */
-  #topbar { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  #contextName { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #fff; }
-  #contextName::before { content: "NOW PLAYING — "; color: var(--ink-dim); }
-  .top-btns { gap: 6px; }
-  .round-btn { width: 38px; height: 38px; border-radius: 3px; color: #fff; text-decoration: none; }
-
-  /* 曲名は左下。明朝の質だけ残して大きさは元の級数に寄せる。
-     長い曲名は省略せず折り返す */
-  #titleBlock { min-width: 0; }
-  #trackTitle {
-    font-family: var(--serif); font-weight: 700;
-    font-size: 32px; line-height: 1.18; letter-spacing: -0.01em;
-    overflow-wrap: anywhere; text-shadow: 0 1px 16px rgba(0,0,0,0.42);
-  }
-  #trackTitle.len-s  { font-size: 29px; }
-  #trackTitle.len-m  { font-size: 26px; }
-  #trackTitle.len-l  { font-size: 23px; }
-  #trackTitle.len-xl { font-size: 20px; line-height: 1.25; }
-  @keyframes title-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  #trackTitle.title-in { animation: title-in 240ms ease-out; }
-  @media (prefers-reduced-motion: reduce) { #trackTitle.title-in { animation: none; } }
-  #trackArtist {
-    margin-top: 5px; font-size: 14px; line-height: 1.5;
-    letter-spacing: 0.03em; overflow-wrap: anywhere;
-    text-shadow: 0 1px 12px rgba(0,0,0,0.40);
-  }
-  #deviceWrap { margin-top: 6px; }
-  #deviceBtn {
-    font-size: 11px; letter-spacing: 0.08em; color: var(--ink-dim);
-    text-decoration: underline; text-underline-offset: 3px;
-  }
-  #deviceMenu {
-    border-radius: 3px; background: rgba(12,12,16,0.92);
-    border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(0,0,0,0.45); color: #fff;
-  }
-  .device-item { border-radius: 0; }
-  .device-item .dot { background: rgba(255,255,255,0.40); }
-  .device-item .dot.on { background: #fff; }
-  .device-refresh { border-radius: 3px; background: transparent; border: 1px solid var(--line-strong); }
-
-  /* ---------- player: controls as print ---------- */
-  #bottomBar { border-top: 1px solid var(--line); padding-top: 12px; }
-  .ctl { gap: 5px; }
-  .ctl .cap { font-size: 9px; letter-spacing: 0.18em; color: var(--ink-dim); }
-  .ctl-group { gap: 6px; }
-  .oval {
-    height: 48px; width: 48px; border-radius: 3px;
-    background: transparent; border: 1px solid var(--line-strong);
-    box-shadow: none; color: #fff;
-  }
-  .oval.wide { width: 76px; background: #fff; color: #171512; border-color: #fff; }
-  .oval.pressed { background: #fff; color: #171512; border-color: #fff; }
-  .quick-btn { width: 40px; height: 40px; border-radius: 3px; color: #fff; }
-  .quick-btn.pressed { background: #fff; color: #171512; border-color: #fff; }
-  @media (hover: hover) {
-    .oval:not(.wide):not(.pressed):hover, .quick-btn:not(.pressed):hover,
-    .round-btn:hover { background: rgba(255,255,255,0.14); }
-  }
-
-  #guide {
-    border-radius: 3px; background: var(--panel);
-    border: 1px solid var(--line-strong); box-shadow: none;
-  }
-  #guide h2 { font-family: var(--serif); font-size: 20px; font-weight: 700; }
-  #guideClose { border-radius: 3px !important; background: transparent !important; border: 1px solid var(--line-strong); color: #fff; }
-  .pill-white { border-radius: 3px; background: #fff; color: #171512; box-shadow: none; }
-  .pill-ghost { border-radius: 3px; background: transparent; border: 1px solid var(--line-strong); color: #fff; }
-  #notice {
-    border-radius: 3px; background: #fff; color: #171512;
-    border: 1px solid #fff; box-shadow: none; font-size: 13px;
-  }
-  #fsHint {
-    border-radius: 3px; background: #fff; color: #171512;
-    border: none; box-shadow: none; letter-spacing: 0.08em;
-  }
-
-  /* ---------- tab bar: footer index ---------- */
-  #tabBarWrap { padding: 0 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 10px); }
-  #tabBar {
-    width: 100%; max-width: 72rem; margin: 0 auto; border-radius: 0; padding: 0;
-    background: transparent; border: none; border-top: 1px solid var(--line);
-    box-shadow: none; justify-content: space-between;
-  }
-  .tab-btn {
-    border-radius: 0; padding: 10px 2px; min-height: 40px;
-    font-size: 12px; letter-spacing: 0.1em; color: var(--ink-dim);
-    border-top: 3px solid transparent; margin-top: -1px;
-  }
-  .tab-btn.selected { background: transparent; color: #fff; box-shadow: none; border-top-color: #fff; }
-
-  /* ---------- browse: index pages ---------- */
-  .browse-inner { max-width: 72rem; padding: 0 20px; }
-  .browse-head {
-    align-items: baseline; padding-bottom: 12px;
-    border-bottom: 2px solid #fff;
-  }
-  .browse-head h2 {
-    font-family: var(--serif); font-weight: 700; letter-spacing: -0.02em;
-    font-size: clamp(38px, 11vw, 60px); line-height: 1.05;
-  }
-  .chip-row { gap: 22px; margin-top: 14px; }
-  .chip {
-    border: none; border-bottom: 2px solid transparent; border-radius: 0;
-    background: transparent; padding: 6px 1px; min-height: 36px;
-    font-size: 13px; letter-spacing: 0.06em; color: var(--ink-dim);
-  }
-  .chip.selected { background: transparent; color: #fff; box-shadow: none; border-bottom-color: #fff; }
-  #searchInput, #artistSearchInput, #detailSearch {
-    border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0;
-    background: transparent; padding: 12px 2px; color: #fff;
-  }
-  #searchInput::placeholder, #artistSearchInput::placeholder, #detailSearch::placeholder { color: var(--ink-dim); }
-  #searchInput:focus, #artistSearchInput:focus, #detailSearch:focus { border-bottom-color: #fff; }
-  .scroll-area { margin-top: 22px; }
-  .section-title {
-    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
-    border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 14px;
-  }
-  .grid { column-gap: 12px; row-gap: 26px; }
-  .tile .cover, .tile.artist .cover {
-    border-radius: 3px; background: rgba(0,0,0,0.20);
-    border: 1px solid var(--line); box-shadow: none;
-  }
-  .tile.current .cover { box-shadow: 0 0 0 2px #fff; }
-  .tile .badge {
-    border-radius: 2px; background: #fff; color: #171512;
-    letter-spacing: 0.08em; padding: 3px 7px;
-  }
-  .tile .t-title { margin-top: 9px; }
-  .liked-cover { background: #171512; }
-  .liked-cover svg { filter: none; }
-  .skeleton .cover { border-radius: 3px; background: rgba(255,255,255,0.18); }
-  .skeleton .bar { border-radius: 0; background: rgba(255,255,255,0.22); }
-  .skeleton .bar.short { background: rgba(255,255,255,0.16); }
-
-  /* ---------- detail ---------- */
-  .back-btn {
-    border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0;
-    background: transparent; padding: 6px 2px; color: #fff; letter-spacing: 0.06em;
-  }
-  .detail-head {
-    margin-top: 22px; align-items: flex-end; gap: 18px;
-    padding-bottom: 18px; border-bottom: 2px solid #fff;
-  }
-  .detail-cover {
-    width: 96px; border-radius: 3px; background: rgba(0,0,0,0.20);
-    border: 1px solid var(--line); box-shadow: none;
-  }
-  .detail-head h2 {
-    font-family: var(--serif); font-weight: 700; letter-spacing: -0.02em;
-    font-size: clamp(30px, 8vw, 52px); line-height: 1.05;
-  }
-  .detail-sub { margin-top: 8px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
-  .play-all {
-    width: 54px; height: 54px; border-radius: 3px;
-    background: #fff; color: #171512; box-shadow: none;
-  }
-  .track-row {
-    border-radius: 0; padding: 11px 2px;
-    border-top: 1px solid var(--line);
-  }
-  .track-row.current { background: transparent; }
-  .track-row.current .r-title { font-weight: 900; }
-  .track-row .idx {
-    width: 28px; height: 28px; line-height: 28px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .track-row.current .idx { background: #fff; color: #171512; }
-  .row-cover {
-    width: 46px; border-radius: 3px; background: rgba(0,0,0,0.20);
-    border: 1px solid var(--line); box-shadow: none;
-  }
-  .track-row .r-title { font-size: 15px; }
-  .more-btn {
-    border-radius: 3px; background: transparent;
-    border: 1px solid var(--line-strong); color: #fff; padding: 10px 22px;
-  }
-
-  /* ---------- sheets: printed matter on the vivid field ---------- */
-  .sheet-backdrop { background: rgba(20,19,16,0.48); }
-  .sheet {
-    background: #f7f4ec; color: #171512;
-    border: 1px solid #171512; border-radius: 4px 4px 0 0; box-shadow: none;
-    padding: 24px 22px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 22px);
-  }
-  @media (min-width: 640px) { .sheet { border-radius: 4px; } }
-  .sheet-head { border-bottom: 2px solid #171512; padding-bottom: 12px; }
-  .sheet-head h2 { font-family: var(--serif); font-size: 26px; font-weight: 700; }
-  .sheet .dim { color: rgba(23,21,18,0.66); }
-  .sheet a { color: #1d4ed8; }
-  .sheet-close { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .field-label { letter-spacing: 0.12em; }
-  .text-input {
-    border-radius: 3px; background: rgba(255,255,255,0.55);
-    border: 1px solid rgba(23,21,18,0.45); color: #171512;
-  }
-  .text-input::placeholder { color: rgba(23,21,18,0.45); }
-  .copy-btn { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .login-btn { border-radius: 3px; background: #171512; color: #f7f4ec; box-shadow: none; letter-spacing: 0.04em; }
-  .bg-auto { border-radius: 3px; background: #171512; color: #f7f4ec; border: 1px solid #171512; }
-  .bg-auto .sub { color: rgba(247,244,236,0.72); }
-  .swatch { width: 42px; height: 42px; border-radius: 3px; box-shadow: none; border: 1px solid rgba(23,21,18,0.35); }
-  .color-pick { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .danger-btn { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.45); color: inherit; }
-  .setting-toggle { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.35); color: inherit; }
-  .setting-toggle .toggle-state {
-    border-radius: 3px; background: transparent;
-    border: 1px solid rgba(23,21,18,0.45); color: rgba(23,21,18,0.66);
-  }
-  .setting-toggle.pressed .toggle-state { background: #171512; color: #f7f4ec; border-color: #171512; }
-  .noise-volume { border-radius: 3px; background: transparent; border: 1px solid rgba(23,21,18,0.35); }
-  .noise-volume input[type="range"] { accent-color: #171512; }
-
-  /* ---------- desktop: record centered, title bottom-left ---------- */
-  @media (min-width: 1024px) {
-    #trackTitle { font-size: 40px; }
-    #trackTitle.len-s  { font-size: 36px; }
-    #trackTitle.len-m  { font-size: 32px; }
-    #trackTitle.len-l  { font-size: 28px; }
-    #trackTitle.len-xl { font-size: 24px; }
-    .oval { width: 52px; }
-    .oval.wide { width: 84px; }
-    #tabBarWrap { padding-left: 44px; padding-right: 44px; }
-    #tabBar { justify-content: flex-start; gap: 36px; }
-    .browse-inner { padding: 0 44px; }
-    .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 18px; row-gap: 34px; }
-    .detail-cover { width: 132px; }
-  }
-  @media (min-width: 640px) and (max-width: 1023px) {
-    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
-</style>
 
 <style>
   /* ============================================================
@@ -653,7 +394,7 @@
     --shift: max(0px, calc((50vw - var(--disc)) * 0.3));
     --center-y: 46dvh;
   }
-  body.record-only.md-layout { --disc: min(50vw, 80dvh); --center-y: 50dvh; }
+  body.record-only.md-layout { --disc: min(54vw, 88dvh); --center-y: 50dvh; }
 
   /* ジャケットの世界観を背景にも薄く敷く（画像2の左側アートの代わり）。
      同じ画像URLの再利用なので追加の通信はほぼない */
@@ -772,30 +513,14 @@
   }
   body.md-layout #notice { width: fit-content; max-width: 92vw; }
 
-  /* レコードだけ表示: 操作列は消したまま、曲名とアーティストだけ残す */
-  body.record-only.md-layout #bottomBar { display: block !important; }
-  body.record-only.md-layout #controls, body.record-only.md-layout #quickBtns,
-  body.record-only.md-layout #deviceWrap { display: none !important; }
-  body.record-only.md-layout #titleBlock {
-    top: calc(env(safe-area-inset-top, 0px) + 30px);
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 30px);
-  }
-  /* スマホ縦の全画面: 左列を広げて曲名が細切れにならないように */
-  @media (max-width: 639px) {
-    body.record-only.md-layout #titleBlock { width: min(74vw, 460px); left: 22px; }
-    body.record-only.md-layout #trackTitle { font-size: 34px; }
-    body.record-only.md-layout #trackTitle.len-s  { font-size: 30px; }
-    body.record-only.md-layout #trackTitle.len-m  { font-size: 26px; }
-    body.record-only.md-layout #trackTitle.len-l  { font-size: 23px; }
-    body.record-only.md-layout #trackTitle.len-xl { font-size: 20px; }
-    body.record-only.md-layout #trackArtist { font-size: 16px; }
-  }
+  /* レコードだけ表示: 曲名・アーティスト・操作列・ヒントの文字は出さず、
+     レコードとジャケットだけにする（戻るのは背景タップかEsc） */
+  body.record-only #bottomBar, body.record-only #fsHint { display: none !important; }
   /* 横向きスマホなど低い画面: 上下の余白を詰める */
   @media (max-height: 500px) {
     body.md-layout { --disc: min(50vw, 64dvh); --center-y: 48dvh; }
-    body.record-only.md-layout { --disc: min(50vw, 84dvh); --center-y: 50dvh; }
+    body.record-only.md-layout { --disc: min(54vw, 88dvh); --center-y: 50dvh; }
     body.md-layout #titleBlock { top: calc(env(safe-area-inset-top, 0px) + 58px); bottom: 14px; }
-    body.record-only.md-layout #titleBlock { top: calc(env(safe-area-inset-top, 0px) + 20px); bottom: 20px; }
     body.md-layout #trackTitle { font-size: 27px; }
     body.md-layout #trackTitle.len-s, body.md-layout #trackTitle.len-m { font-size: 24px; }
     body.md-layout #trackTitle.len-l, body.md-layout #trackTitle.len-xl { font-size: 20px; }
@@ -813,11 +538,10 @@
   }
   .scroll-area { margin-top: 18px; padding-bottom: 0; }
   .section-title { margin-inline: clamp(16px, 3vw, 40px); }
-  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
-  @media (min-width: 640px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-  @media (min-width: 1024px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-  @media (min-width: 1600px) { .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-  .tile { position: relative; contain-intrinsic-size: auto 140px; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .tile { position: relative; contain-intrinsic-size: auto 220px; }
   .tile:active { transform: none; opacity: 0.82; }
   .tile .cover, .tile.artist .cover { border-radius: 0; border: none; }
   .tile.current .cover { box-shadow: none; }
@@ -829,8 +553,8 @@
   /* ラベルは通常隠し、ホバー/フォーカス時だけジャケット上に重ねる */
   .tile .t-title {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
-    margin: 0; min-height: 0; padding: 24px 8px 7px;
-    font-size: 12px; line-height: 1.3; pointer-events: none;
+    margin: 0; min-height: 0; padding: 28px 10px 9px;
+    font-size: 13px; line-height: 1.3; pointer-events: none;
     background: linear-gradient(180deg, transparent, rgba(0,0,0,0.84));
     opacity: 0; transition: opacity 140ms ease;
   }
@@ -842,6 +566,29 @@
   #detailView { padding: 0 clamp(16px, 3vw, 40px); }
   #detailView .grid { margin-inline: calc(-1 * clamp(16px, 3vw, 40px)); }
   #detailView .section-title { margin-inline: 0; }
+</style>
+<style>
+  /* 下タブ: 色付きの帯ではなく、背景の上に浮く黒基調の丸ボタン。文字なし */
+  #tabBarWrap { padding: 0 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 8px); }
+  #tabBar { background: transparent; border: none; box-shadow: none; padding: 0; gap: 12px; }
+  .tab-btn {
+    width: 46px; height: 46px; min-height: 46px; padding: 0; border-radius: 999px; color: #fff;
+    background: linear-gradient(180deg, rgba(44,44,50,0.92), rgba(8,8,10,0.95));
+    border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 10px 22px rgba(0,0,0,0.38);
+    transition: transform 120ms ease, background 160ms ease, color 160ms ease;
+  }
+  .tab-btn svg { width: 20px; height: 20px; }
+  .tab-btn.selected {
+    background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(228,228,231,0.95));
+    color: #111; border-color: rgba(255,255,255,0.9);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 10px 22px rgba(0,0,0,0.35);
+  }
+  .tab-btn:active { transform: scale(0.94); }
+  /* 見出しを消した分、チップ列をそのまま上に置く */
+  .browse-head { justify-content: flex-end; }
+  .chip-row { margin-top: 4px; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid rgba(255,255,255,0.85); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -884,43 +631,101 @@
           <svg id="armSvg" viewBox="0 0 100 100" aria-hidden="true">
             <defs>
               <linearGradient id="armTube" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#5b6068" />
-                <stop offset="30%" stop-color="#c9ccd2" />
-                <stop offset="48%" stop-color="#f4f5f7" />
-                <stop offset="68%" stop-color="#a7abb3" />
-                <stop offset="100%" stop-color="#43474e" />
+                <stop offset="0%" stop-color="#26292f" />
+                <stop offset="16%" stop-color="#767c86" />
+                <stop offset="36%" stop-color="#dfe2e7" />
+                <stop offset="47%" stop-color="#fbfbfc" />
+                <stop offset="58%" stop-color="#b9bec7" />
+                <stop offset="80%" stop-color="#565b64" />
+                <stop offset="100%" stop-color="#1d2025" />
               </linearGradient>
               <linearGradient id="armBlock" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#3a3b40" />
-                <stop offset="45%" stop-color="#101012" />
-                <stop offset="100%" stop-color="#26272b" />
+                <stop offset="0%" stop-color="#0e0f12" />
+                <stop offset="18%" stop-color="#43454d" />
+                <stop offset="36%" stop-color="#17181c" />
+                <stop offset="64%" stop-color="#060607" />
+                <stop offset="85%" stop-color="#242529" />
+                <stop offset="100%" stop-color="#0b0b0d" />
               </linearGradient>
+              <linearGradient id="armShell" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#232429" />
+                <stop offset="22%" stop-color="#585a62" />
+                <stop offset="46%" stop-color="#1a1b1f" />
+                <stop offset="76%" stop-color="#0a0a0c" />
+                <stop offset="100%" stop-color="#2e2f35" />
+              </linearGradient>
+              <radialGradient id="armPivot" cx="35%" cy="30%" r="80%">
+                <stop offset="0%" stop-color="#71767f" />
+                <stop offset="38%" stop-color="#2e3036" />
+                <stop offset="74%" stop-color="#101114" />
+                <stop offset="100%" stop-color="#050506" />
+              </radialGradient>
+              <radialGradient id="armMetal" cx="35%" cy="30%" r="80%">
+                <stop offset="0%" stop-color="#f4f5f7" />
+                <stop offset="48%" stop-color="#9ba0a8" />
+                <stop offset="100%" stop-color="#3a3e45" />
+              </radialGradient>
+              <filter id="armSoftShadow" x="-40%" y="-20%" width="180%" height="140%">
+                <feGaussianBlur stdDeviation="0.55" />
+              </filter>
+              <filter id="armTinyBlur" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="0.28" />
+              </filter>
             </defs>
             <g>
-              <ellipse cx="86" cy="69.2" rx="2.3" ry="0.9" fill="rgba(0,0,0,0.35)" />
-              <rect x="85.55" y="63.2" width="0.9" height="5.8" rx="0.45" fill="#2a2b2f" />
-              <path d="M 84.1 61.3 q 0.2 2.2 1.9 2.25 q 1.7 -0.05 1.9 -2.25" fill="none" stroke="#1c1d20" stroke-width="0.95" stroke-linecap="round" />
-              <circle id="restDot" cx="86" cy="62.9" r="0.72" fill="#7d838d" />
+              <ellipse cx="86" cy="69.2" rx="2.5" ry="0.95" fill="rgba(0,0,0,0.38)" filter="url(#armTinyBlur)" />
+              <rect x="85.55" y="63.2" width="0.9" height="5.8" rx="0.45" fill="url(#armBlock)" stroke="rgba(255,255,255,0.14)" stroke-width="0.18" />
+              <line x1="85.8" y1="63.7" x2="85.8" y2="68.4" stroke="rgba(255,255,255,0.34)" stroke-width="0.18" stroke-linecap="round" />
+              <path d="M 84.1 61.3 q 0.2 2.2 1.9 2.25 q 1.7 -0.05 1.9 -2.25" fill="none" stroke="#232529" stroke-width="1.0" stroke-linecap="round" />
+              <path d="M 84.1 61.3 q 0.2 2.2 1.9 2.25 q 1.7 -0.05 1.9 -2.25" fill="none" stroke="rgba(255,255,255,0.26)" stroke-width="0.26" stroke-linecap="round" />
+              <circle id="restDot" cx="86" cy="62.9" r="0.72" fill="url(#armMetal)" stroke="rgba(0,0,0,0.4)" stroke-width="0.15" />
             </g>
             <g id="armGroup" style="transform-box: view-box; transform-origin: 80px 10px;">
-              <g opacity="0.20" transform="translate(1.15 1.7)">
-                <line x1="80" y1="4" x2="80" y2="64" stroke="#000" stroke-width="2.4" stroke-linecap="round" />
+              <g opacity="0.34" transform="translate(0.85 1.45)" filter="url(#armSoftShadow)">
+                <line x1="80" y1="4" x2="80" y2="64" stroke="#000" stroke-width="2.2" stroke-linecap="round" />
+                <rect x="76.4" y="0.4" width="7.2" height="8.8" rx="1.5" fill="#000" />
                 <rect x="77.6" y="51.5" width="6.4" height="11" rx="1.6" fill="#000" transform="rotate(13 80 64)" />
               </g>
-              <polygon points="79.22,9 80.78,9 80.52,55 79.48,55" fill="url(#armTube)" />
-              <line x1="79.74" y1="10.5" x2="79.82" y2="54.2" stroke="rgba(255,255,255,0.85)" stroke-width="0.34" stroke-linecap="round" />
-              <rect x="78.95" y="11.2" width="2.1" height="3.2" rx="0.8" fill="url(#armBlock)" />
-              <rect x="79.05" y="51.4" width="1.9" height="3.6" rx="0.7" fill="url(#armBlock)" />
-              <rect x="76.4" y="0.4" width="7.2" height="8.8" rx="1.5" fill="url(#armBlock)" stroke="rgba(255,255,255,0.22)" stroke-width="0.3" />
-              <rect x="78.1" y="-2.1" width="3.8" height="2.8" rx="0.8" fill="#17181a" stroke="rgba(255,255,255,0.18)" stroke-width="0.28" />
-              <line x1="76.75" y1="0.85" x2="83.25" y2="0.85" stroke="rgba(255,255,255,0.28)" stroke-width="0.34" stroke-linecap="round" />
+              <polygon points="79.22,9 80.78,9 80.52,55 79.48,55" fill="url(#armTube)" stroke="rgba(0,0,0,0.55)" stroke-width="0.16" stroke-linejoin="round" />
+              <line x1="79.3" y1="9.4" x2="79.55" y2="54.6" stroke="rgba(0,0,0,0.5)" stroke-width="0.16" stroke-linecap="round" />
+              <line x1="80.7" y1="9.4" x2="80.45" y2="54.6" stroke="rgba(0,0,0,0.42)" stroke-width="0.16" stroke-linecap="round" />
+              <line x1="80.24" y1="12" x2="80.18" y2="52" stroke="rgba(255,255,255,0.16)" stroke-width="0.28" stroke-linecap="round" />
+              <line x1="79.78" y1="10.5" x2="79.86" y2="54.2" stroke="rgba(255,255,255,0.55)" stroke-width="0.2" stroke-linecap="round" />
+              <rect x="78.95" y="11.2" width="2.1" height="3.2" rx="0.8" fill="url(#armBlock)" stroke="rgba(255,255,255,0.16)" stroke-width="0.18" />
+              <line x1="79.15" y1="11.55" x2="80.85" y2="11.55" stroke="rgba(255,255,255,0.32)" stroke-width="0.22" stroke-linecap="round" />
+              <rect x="79.05" y="51.4" width="1.9" height="3.6" rx="0.7" fill="url(#armBlock)" stroke="rgba(255,255,255,0.16)" stroke-width="0.18" />
+              <line x1="79.25" y1="51.75" x2="80.75" y2="51.75" stroke="rgba(255,255,255,0.3)" stroke-width="0.22" stroke-linecap="round" />
+              <rect x="76.4" y="0.4" width="7.2" height="8.8" rx="1.5" fill="url(#armBlock)" stroke="rgba(255,255,255,0.18)" stroke-width="0.25" />
+              <rect x="77.7" y="0.9" width="0.9" height="7.8" rx="0.45" fill="rgba(255,255,255,0.1)" />
+              <line x1="76.85" y1="3.1" x2="83.15" y2="3.1" stroke="rgba(0,0,0,0.55)" stroke-width="0.28" stroke-linecap="round" />
+              <line x1="76.85" y1="3.42" x2="83.15" y2="3.42" stroke="rgba(255,255,255,0.13)" stroke-width="0.16" stroke-linecap="round" />
+              <line x1="76.85" y1="5" x2="83.15" y2="5" stroke="rgba(0,0,0,0.55)" stroke-width="0.28" stroke-linecap="round" />
+              <line x1="76.85" y1="5.32" x2="83.15" y2="5.32" stroke="rgba(255,255,255,0.13)" stroke-width="0.16" stroke-linecap="round" />
+              <line x1="76.85" y1="6.9" x2="83.15" y2="6.9" stroke="rgba(0,0,0,0.55)" stroke-width="0.28" stroke-linecap="round" />
+              <line x1="76.85" y1="7.22" x2="83.15" y2="7.22" stroke="rgba(255,255,255,0.13)" stroke-width="0.16" stroke-linecap="round" />
+              <rect x="78.1" y="-2.1" width="3.8" height="2.8" rx="0.8" fill="url(#armBlock)" stroke="rgba(255,255,255,0.16)" stroke-width="0.25" />
+              <line x1="76.75" y1="0.85" x2="83.25" y2="0.85" stroke="rgba(255,255,255,0.26)" stroke-width="0.3" stroke-linecap="round" />
+              <circle cx="80" cy="10" r="2.3" fill="url(#armPivot)" stroke="rgba(255,255,255,0.2)" stroke-width="0.22" />
+              <circle cx="80" cy="10" r="1.45" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.22" />
+              <circle cx="80" cy="10" r="0.95" fill="#141519" stroke="rgba(0,0,0,0.6)" stroke-width="0.2" />
+              <circle cx="80" cy="10" r="0.34" fill="url(#armMetal)" />
+              <line x1="79.78" y1="10" x2="80.22" y2="10" stroke="rgba(0,0,0,0.55)" stroke-width="0.16" stroke-linecap="round" />
               <g transform="translate(80 64) rotate(13)">
-                <path d="M 2.3 -10.5 q 2.6 0.4 2.8 2.3" fill="none" stroke="#3f434a" stroke-width="0.55" stroke-linecap="round" />
-                <rect x="-2.3" y="-12.5" width="4.6" height="10.6" rx="1.2" fill="url(#armBlock)" stroke="rgba(255,255,255,0.26)" stroke-width="0.3" />
-                <line x1="-1.9" y1="-11.9" x2="1.9" y2="-11.9" stroke="rgba(255,255,255,0.30)" stroke-width="0.34" stroke-linecap="round" />
-                <rect x="-1.7" y="-2.3" width="3.4" height="2.8" rx="0.7" fill="#26272b" stroke="rgba(255,255,255,0.22)" stroke-width="0.26" />
-                <line x1="-0.1" y1="0.3" x2="0.38" y2="1.25" stroke="#d4d4d8" stroke-width="0.5" stroke-linecap="round" />
-                <polygon points="0.38,1.05 0.72,1.5 0.38,1.85 0.08,1.5" fill="#fafafa" />
+                <path d="M 2.3 -10.5 q 2.6 0.4 2.8 2.3" fill="none" stroke="#43474f" stroke-width="0.5" stroke-linecap="round" />
+                <path d="M 2.3 -10.5 q 2.6 0.4 2.8 2.3" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="0.16" stroke-linecap="round" />
+                <rect x="-2.3" y="-12.5" width="4.6" height="10.6" rx="1.2" fill="url(#armShell)" stroke="rgba(255,255,255,0.2)" stroke-width="0.25" />
+                <rect x="-1.95" y="-12.1" width="0.65" height="9.8" rx="0.3" fill="rgba(255,255,255,0.1)" />
+                <line x1="-1.9" y1="-11.9" x2="1.9" y2="-11.9" stroke="rgba(255,255,255,0.26)" stroke-width="0.3" stroke-linecap="round" />
+                <circle cx="-1.05" cy="-10.7" r="0.34" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" />
+                <circle cx="1.05" cy="-10.7" r="0.34" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" />
+                <line x1="-1.27" y1="-10.7" x2="-0.83" y2="-10.7" stroke="rgba(0,0,0,0.5)" stroke-width="0.13" stroke-linecap="round" />
+                <line x1="0.83" y1="-10.7" x2="1.27" y2="-10.7" stroke="rgba(0,0,0,0.5)" stroke-width="0.13" stroke-linecap="round" />
+                <rect x="-1.7" y="-2.3" width="3.4" height="2.8" rx="0.7" fill="url(#armBlock)" stroke="rgba(255,255,255,0.18)" stroke-width="0.22" />
+                <line x1="-1.2" y1="-1.15" x2="1.2" y2="-1.15" stroke="rgba(255,255,255,0.22)" stroke-width="0.22" stroke-linecap="round" />
+                <ellipse cx="0.45" cy="1.95" rx="0.75" ry="0.22" fill="rgba(0,0,0,0.35)" filter="url(#armTinyBlur)" />
+                <line x1="-0.1" y1="0.3" x2="0.38" y2="1.25" stroke="#c9ccd2" stroke-width="0.42" stroke-linecap="round" />
+                <line x1="-0.1" y1="0.3" x2="0.38" y2="1.25" stroke="rgba(255,255,255,0.75)" stroke-width="0.14" stroke-linecap="round" />
+                <polygon points="0.38,1.05 0.72,1.5 0.38,1.85 0.08,1.5" fill="#eceef0" stroke="rgba(0,0,0,0.38)" stroke-width="0.12" stroke-linejoin="round" />
               </g>
             </g>
           </svg>
@@ -1012,7 +817,6 @@
       <div class="browse-inner">
         <div id="browseList" style="display:flex;flex-direction:column;flex:1;min-height:0">
           <div class="browse-head">
-            <h2 class="shadow-text">レコードを選ぶ</h2>
             <span id="searching" class="dim" style="display:none;font-size:12px;font-weight:700">検索中…</span>
           </div>
           <div class="chip-row" role="tablist" aria-label="種類">
@@ -1034,11 +838,9 @@
     <nav id="tabBar" aria-label="画面切り替え">
       <button id="tabPlayer" type="button" class="tab-btn selected" aria-label="プレイヤー" aria-pressed="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.6" /></svg>
-        プレイヤー
       </button>
       <button id="tabBrowse" type="button" class="tab-btn" aria-label="レコードを選ぶ" aria-pressed="false">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5" /><rect x="13" y="13" width="7.5" height="7.5" rx="1.5" /></svg>
-        レコードを選ぶ
       </button>
     </nav>
   </div>
@@ -3271,11 +3073,11 @@ function renderAccount() {
 var SWATCHES = ["#f59e0b", "#ef4444", "#2563eb", "#0d9488", "#7c3aed", "#ec4899", "#16a34a", "#111827", "#f5f0e6", "#78716c"];
 function renderSettings() {
   syncNoiseButtons();
-  $("bgAutoBtn").style.outline = bgMode === "auto" ? "3px solid #171512" : "none";
+  $("bgAutoBtn").style.outline = bgMode === "auto" ? "3px solid #ffffff" : "none";
   $("bgAutoBtn").setAttribute("aria-pressed", String(bgMode === "auto"));
   var html = SWATCHES.map(function (c) {
     var selected = bgMode === "color" && bgColor === c;
-    return '<button type="button" class="swatch" data-swatch="' + c + '" aria-label="背景色 ' + c + '" aria-pressed="' + selected + '" style="background:' + c + ";outline:" + (selected ? "3px solid #171512" : "1px solid rgba(23,21,18,0.3)") + '"></button>';
+    return '<button type="button" class="swatch" data-swatch="' + c + '" aria-label="背景色 ' + c + '" aria-pressed="' + selected + '" style="background:' + c + ";outline:" + (selected ? "3px solid #ffffff" : "1px solid rgba(255,255,255,0.35)") + '"></button>';
   }).join("");
   html += '<label class="color-pick">自分で選ぶ<input id="bgColorInput" type="color" aria-label="背景色を自分で選ぶ" value="' + esc(bgColor) + '" /></label>';
   $("swatches").innerHTML = html;
