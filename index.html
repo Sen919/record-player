@@ -1095,7 +1095,7 @@
           <div id="labelSheen" aria-hidden="true"><span class="sheen"></span></div>
           <div id="armBase" aria-hidden="true"></div>
           <div id="armImg" aria-hidden="true"></div>
-          <div id="grip" role="slider" aria-label="針（ドラッグで溝の位置を変える、右の休止位置へ戻すと停止）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div>
+          <div id="grip" role="slider" aria-label="針（溝へ落とすと再生、右の休止位置へ戻すと停止）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div>
         </div>
       </div>
 
@@ -2540,9 +2540,10 @@ function liftNeedle() {
   if (playback && playback.track) pauseNow();
   else { override = { playing: false, at: Date.now() }; renderPlayer(); }
 }
-/* forceSeek はキーボードの左右キー専用。針ドラッグで溝に落とした
-   ときは、停止中なら落とした溝の位置ではなく止めた位置から再開する
-   （外周に落とすたび曲頭に戻ってしまうのを防ぐ）。 */
+/* 針は再生/停止の切り替えだけに使う。溝のどこに落としても再生位置は
+   変えない（内周に落としても曲の終わり付近へ飛ばない）。針の見た目だけ
+   落とした位置に留まる。停止中なら止めた位置から再開する。
+   forceSeek はキーボードの左右キー専用で、そのときだけシークする。 */
 function dropNeedle(f, forceSeek) {
   if (!playback || !playback.track || !playback.track.duration) return;
   preserveSelection(playback.track.uri);
@@ -2550,6 +2551,7 @@ function dropNeedle(f, forceSeek) {
   var targetMs = Math.round(Math.min(0.99, f) * duration);
   if (effectivePlaying()) {
     needleFraction = Math.min(0.99, f);
+    if (!forceSeek) { renderPlayer(); return; }
     anchor = { progress: targetMs, at: Date.now() };
     playback.progressMs = targetMs;
     renderPlayer();
@@ -2564,35 +2566,25 @@ function dropNeedle(f, forceSeek) {
     var resumeMs = forceSeek ? targetMs : Math.round(frozen);
     if (resumeMs > duration - 1500) resumeMs = 0;
     frozenMs = resumeMs;
-    needleFraction = duration ? resumeMs / duration : 0;
+    needleFraction = forceSeek
+      ? (duration ? resumeMs / duration : 0)
+      : Math.min(0.99, f);
     requestPlay({ kind: "seekResume", plain: true, trackUri: playback.track.uri, contextUri: listContextUri(), positionMs: resumeMs, needleFraction: needleFraction }, playback.track.name);
   }
 }
 function initGrip() {
   var grip = $("grip");
   var grabOffset = { x: 0, y: 0 };
-  /* ドラッグ開始時点の状態。ドラッグ中は針の見た目だけを追随させ、
-     再生状態（停止・再生・シーク）は一切変更しない。判定は指を
-     離した時点の位置と、途中で右（レスト方向）へ行ったかどうかで
-     行う。右へ行ってから溝へ戻して離すのは「止めるのをやめた」
-     操作なので、再生中なら何もしない（APIを呼ばない）。以前は
-     溝に戻して離すと針の見た目の位置へシークが発火し、針が外周に
-     あると曲頭に戻ったり、数秒飛んで途切れたりしていた。 */
-  var dragStart = null;
-  function angleOf(p) {
-    return Math.atan2(p.y - PIVOT.y, p.x - PIVOT.x) * 180 / Math.PI;
-  }
+  /* ドラッグ中は針の見た目だけを追随させ、再生状態は一切変更しない。
+     判定は指を離した時点の位置だけ: レスト側なら停止、溝側なら再生
+     （再生中ならそのまま継続）。途中で右へ行って溝へ戻して離しても
+     何も起きないので、曲が途切れたり頭に戻ったりしない。 */
   grip.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     try { grip.setPointerCapture(e.pointerId); } catch (err) {}
     var p = stagePoint(e), n = needlePoint();
     grabOffset = { x: n.x - p.x, y: n.y - p.y };
     dragPos = snapDrag(n);
-    dragStart = {
-      wasPlaying: effectivePlaying(),
-      startAngle: angleOf(dragPos),
-      minAngle: angleOf(dragPos)
-    };
     renderArm(false);
   });
   var latestP = null;
@@ -2600,10 +2592,6 @@ function initGrip() {
     if (!dragPos) return;
     var p = stagePoint(e);
     latestP = { x: p.x + grabOffset.x, y: p.y + grabOffset.y };
-    // 右へどれだけ行ったかは描画の間引きに頼らずここで記録する
-    if (dragStart) {
-      dragStart.minAngle = Math.min(dragStart.minAngle, angleOf(snapDrag(latestP)));
-    }
     if (!dragRaf) {
       dragRaf = requestAnimationFrame(function () {
         dragRaf = 0;
@@ -2622,9 +2610,7 @@ function initGrip() {
     if (!dragPos) return;
     var raw = stagePoint(e);
     var p = cancelled ? dragPos : snapDrag({ x: raw.x + grabOffset.x, y: raw.y + grabOffset.y });
-    var start = dragStart;
     dragPos = null;
-    dragStart = null;
     if (dragRaf) cancelAnimationFrame(dragRaf);
     dragRaf = 0;
     armAnimUntil = Date.now() + 700;
@@ -2633,22 +2619,12 @@ function initGrip() {
       // レスト側で離したら停止。すでに止まっているならAPIを呼ばず、
       // 止めた位置（frozenMs）もそのまま残す
       if (effectivePlaying()) liftNeedle();
-    } else if (effectivePlaying()) {
-      /* 溝側で離して再生中の場合、シークするのは「再生中の針を
-         右へ行かずにそのまま左（内側）へ大きく動かした」ときだけ。
-         右へ行って戻した・掴んでほぼ同じ場所で離した・停止中に
-         掴んで再生が始まっていた、のいずれも再生継続として
-         何もしない。針は元の溝の位置へ戻る。 */
-      var movedRight = start && start.minAngle < start.startAngle - 2.5;
-      var movedInner = start && angleOf(p) > start.startAngle + 2;
-      if (start && start.wasPlaying && !movedRight && movedInner) {
-        var dist = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
-        dropNeedle(Math.max(0, Math.min(1, (GROOVE_OUTER - dist) / (GROOVE_OUTER - GROOVE_INNER))));
-      }
     } else {
-      // 停止中に溝へ戻したら止めた位置から再開（dropNeedle側で判定）
-      var dist2 = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
-      dropNeedle(Math.max(0, Math.min(1, (GROOVE_OUTER - dist2) / (GROOVE_OUTER - GROOVE_INNER))));
+      /* 溝側で離したら再生。再生中ならAPIを呼ばずそのまま継続し、
+         停止中なら止めた位置から再開する（dropNeedle側で判定）。
+         落とした溝の位置でシークはしない。 */
+      var dist = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
+      dropNeedle(Math.max(0, Math.min(1, (GROOVE_OUTER - dist) / (GROOVE_OUTER - GROOVE_INNER))));
     }
     renderPlayer();
   }
