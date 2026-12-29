@@ -14,7 +14,7 @@
 <title>レコードプレーヤー</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;800&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
@@ -694,6 +694,134 @@
   .chip.selected::after { transform: scaleX(1); }
   @media (prefers-reduced-motion: reduce) { .chip::after, .tab-btn { transition: none; } }
 </style>
+<style>
+  /* ============================================================
+     2026-12-29 調整: Spotify寄りフォント / 浮いた無地ボタン
+     （アイコンはボタンの下に印刷）/ 透けるタブピル /
+     盤とラベルを元の大きさへ / 全画面で針を画面内に /
+     選択画面の下帯なし / 画面遷移スライド
+     ============================================================ */
+  body {
+    font-family: "M PLUS 1", system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    font-weight: 400; letter-spacing: 0.01em;
+  }
+  #trackTitle { font-weight: 700; letter-spacing: -0.015em; }
+  #trackArtist { font-weight: 400; letter-spacing: 0.01em; }
+  #contextName { font-weight: 500; letter-spacing: 0.04em; }
+  .chip { font-weight: 500; letter-spacing: 0.02em; }
+  .section-title { letter-spacing: 0.02em; }
+  .glass-soft { border-color: rgba(255,255,255,0.18); }
+  #spotifyOpenBtn, #spotifyOpenBtn:visited { color: #fff; }
+
+  /* 操作ボタン: 上面は無地で何も描かず、厚みと影で浮かせる。
+     アイコンはボタンの下の面に印刷されたように置く */
+  #controls { padding-bottom: 24px; }
+  .oval {
+    position: relative; overflow: visible; height: 38px; width: 60px;
+    background: #16161a; border: none;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,0.16),
+      inset 0 -7px 10px rgba(0,0,0,0.60),
+      0 4px 0 #050506,
+      0 12px 20px rgba(0,0,0,0.42);
+    transition: transform 90ms ease, box-shadow 90ms ease, background 160ms ease;
+  }
+  .oval.wide { width: 80px; }
+  .oval svg {
+    position: absolute; left: 50%; top: calc(100% + 7px);
+    width: 16px; height: 16px; transform: translateX(-50%);
+    color: rgba(255,255,255,0.78); pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45));
+  }
+  .oval.pressed {
+    background: #2b2b31; border: none;
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,0.22),
+      inset 0 -7px 10px rgba(0,0,0,0.55),
+      0 4px 0 #050506,
+      0 12px 20px rgba(0,0,0,0.42);
+  }
+  .oval.pressed svg { color: #fff; }
+  .oval:active {
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 1px 1px rgba(255,255,255,0.12),
+      inset 0 -5px 8px rgba(0,0,0,0.62),
+      0 1px 0 #050506,
+      0 5px 10px rgba(0,0,0,0.40);
+  }
+  /* 押しても下のアイコンは面に残る */
+  .oval:active svg { transform: translateX(-50%) translateY(-3px); }
+  body.md-layout #quickBtns { bottom: 94px; }
+  @media (max-height: 500px) { body.md-layout #quickBtns { bottom: 80px; } }
+
+  /* 下タブピル: 少し透明で後ろが透けてぼける。
+     再生ボタン列との間隔を空け、ピル自体は下へ寄せる */
+  #tabBarWrap {
+    padding: 26px 20px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 2px);
+  }
+  #tabBar {
+    background: rgba(14,14,18,0.44);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    backdrop-filter: blur(20px) saturate(1.5);
+    border: 1px solid rgba(255,255,255,0.20);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 14px 32px rgba(0,0,0,0.34);
+  }
+
+  /* 選択画面: モザイクをピルの下まで地続きに敷き、下の帯を作らない。
+     種類タブ列は横スクロールだけに固定する */
+  #browseView {
+    overscroll-behavior: none;
+    bottom: calc(-84px - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .scroll-area {
+    padding-bottom: calc(98px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .chip-row {
+    overflow-x: auto; overflow-y: hidden;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain; overscroll-behavior-y: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chip { touch-action: pan-x; }
+
+  /* 盤と中央ラベルは元の大きさ。横長でも針が右端からはみ出さないよう
+     stage の左位置に上限を付ける */
+  #stage { width: min(120vw, max(250px, calc(100dvh - 300px))); transform: translateX(-4vw); }
+  body.md-layout {
+    --disc: min(52vw, 74dvh);
+    --stage-left: min(calc(50vw - var(--shift)), calc(100vw - var(--stage-w) * 0.97));
+  }
+  body.record-only.md-layout {
+    --disc: min(58vw, 92dvh); --center-y: 50dvh;
+    --stage-left: min(calc(50vw - var(--disc) * 0.185), calc(100vw - var(--stage-w) * 0.97));
+  }
+  body.md-layout #stage, body.md-layout #stage.compact { left: var(--stage-left); }
+  body.md-layout #sleeve { left: calc(var(--stage-left) - var(--disc) * 0.86); }
+  body.record-only.md-layout #sleeve {
+    left: calc(var(--stage-left) - var(--disc) * 0.62);
+    top: calc(var(--center-y) - var(--sleeve-w) / 2);
+  }
+  body.md-layout #label, body.md-layout #labelSheen { width: 45%; left: 7.5%; top: 27.5%; }
+  @media (max-height: 500px) {
+    body.md-layout { --disc: min(52vw, 68dvh); }
+    body.record-only.md-layout { --disc: min(58vw, 92dvh); }
+  }
+  /* スマホ縦のレコードだけ表示: 元の巨大盤。針の右端が収まる位置に置く */
+  body.record-only:not(.md-layout) #stage {
+    width: min(122vw, calc(100dvh - 20px));
+    transform: translateX(-6vw);
+  }
+
+  /* プレイヤー⇄選択画面は左右へぬるっとスライド */
+  #playerView, #browseView {
+    transition: transform 520ms cubic-bezier(.32,.72,.24,1), opacity 520ms ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #playerView, #browseView { transition: none; }
+    .oval { transition: none; }
+  }
+</style>
 </head>
 <body>
 <div id="app">
@@ -733,34 +861,29 @@
           <svg id="armSvg" viewBox="0 0 100 100" aria-hidden="true">
             <defs>
               <linearGradient id="armTube" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#26292f" />
-                <stop offset="16%" stop-color="#767c86" />
-                <stop offset="36%" stop-color="#dfe2e7" />
-                <stop offset="47%" stop-color="#fbfbfc" />
-                <stop offset="58%" stop-color="#b9bec7" />
-                <stop offset="80%" stop-color="#565b64" />
-                <stop offset="100%" stop-color="#1d2025" />
+                <stop offset="0%" stop-color="#33373e" />
+                <stop offset="22%" stop-color="#9aa0a9" />
+                <stop offset="42%" stop-color="#f6f7f9" />
+                <stop offset="56%" stop-color="#c7ccd4" />
+                <stop offset="78%" stop-color="#646a73" />
+                <stop offset="100%" stop-color="#22252b" />
               </linearGradient>
               <linearGradient id="armBlock" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#0e0f12" />
-                <stop offset="18%" stop-color="#43454d" />
-                <stop offset="36%" stop-color="#17181c" />
-                <stop offset="64%" stop-color="#060607" />
-                <stop offset="85%" stop-color="#242529" />
-                <stop offset="100%" stop-color="#0b0b0d" />
+                <stop offset="0%" stop-color="#26272c" />
+                <stop offset="20%" stop-color="#15161a" />
+                <stop offset="58%" stop-color="#0a0a0c" />
+                <stop offset="100%" stop-color="#1d1e23" />
               </linearGradient>
               <linearGradient id="armShell" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stop-color="#232429" />
-                <stop offset="22%" stop-color="#585a62" />
-                <stop offset="46%" stop-color="#1a1b1f" />
-                <stop offset="76%" stop-color="#0a0a0c" />
-                <stop offset="100%" stop-color="#2e2f35" />
+                <stop offset="24%" stop-color="#3a3b42" />
+                <stop offset="52%" stop-color="#131418" />
+                <stop offset="100%" stop-color="#26272d" />
               </linearGradient>
               <radialGradient id="armPivot" cx="35%" cy="30%" r="80%">
-                <stop offset="0%" stop-color="#71767f" />
-                <stop offset="38%" stop-color="#2e3036" />
-                <stop offset="74%" stop-color="#101114" />
-                <stop offset="100%" stop-color="#050506" />
+                <stop offset="0%" stop-color="#6d727b" />
+                <stop offset="42%" stop-color="#2b2d33" />
+                <stop offset="100%" stop-color="#0a0a0c" />
               </radialGradient>
               <radialGradient id="armMetal" cx="35%" cy="30%" r="80%">
                 <stop offset="0%" stop-color="#f4f5f7" />
@@ -775,74 +898,50 @@
               </filter>
             </defs>
             <g>
-              <!-- ピボットの台座 -->
-              <ellipse cx="80" cy="14.9" rx="5.1" ry="1.15" fill="rgba(0,0,0,0.34)" filter="url(#armTinyBlur)" />
-              <circle cx="80" cy="10" r="4.55" fill="url(#armPivot)" stroke="rgba(255,255,255,0.16)" stroke-width="0.22" />
-              <circle cx="80" cy="10" r="3.85" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="0.3" />
-              <path d="M 76.1 7.4 a 4.55 4.55 0 0 1 3.4 -2" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="0.32" stroke-linecap="round" />
-              <!-- アームレスト: 台座・支柱・カラー・U字クリップ -->
-              <ellipse cx="86" cy="69.6" rx="3.1" ry="1.0" fill="rgba(0,0,0,0.38)" filter="url(#armTinyBlur)" />
-              <rect x="83.55" y="67.7" width="4.9" height="1.75" rx="0.88" fill="url(#armBlock)" stroke="rgba(255,255,255,0.18)" stroke-width="0.2" />
-              <line x1="84.2" y1="68.05" x2="87.8" y2="68.05" stroke="rgba(255,255,255,0.28)" stroke-width="0.2" stroke-linecap="round" />
-              <circle cx="84.55" cy="68.62" r="0.34" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" />
-              <circle cx="87.45" cy="68.62" r="0.34" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" />
-              <rect x="85.52" y="63.3" width="0.96" height="4.7" rx="0.48" fill="url(#armBlock)" stroke="rgba(255,255,255,0.14)" stroke-width="0.18" />
-              <line x1="85.78" y1="63.8" x2="85.78" y2="67.5" stroke="rgba(255,255,255,0.32)" stroke-width="0.18" stroke-linecap="round" />
-              <rect x="85.08" y="66.15" width="1.84" height="0.95" rx="0.48" fill="url(#armShell)" stroke="rgba(255,255,255,0.22)" stroke-width="0.18" />
-              <line x1="85.3" y1="66.42" x2="86.7" y2="66.42" stroke="rgba(255,255,255,0.34)" stroke-width="0.18" stroke-linecap="round" />
-              <path d="M 83.95 60.75 q -0.05 2.85 2.05 2.9 q 2.1 -0.05 2.05 -2.9" fill="none" stroke="#1d1f24" stroke-width="1.25" stroke-linecap="round" />
-              <path d="M 83.95 60.75 q -0.05 2.85 2.05 2.9 q 2.1 -0.05 2.05 -2.9" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="0.3" stroke-linecap="round" />
-              <path d="M 84.75 62.45 q 1.25 0.85 2.5 0" fill="none" stroke="rgba(0,0,0,0.55)" stroke-width="0.5" stroke-linecap="round" />
-              <circle cx="83.95" cy="60.7" r="0.46" fill="url(#armShell)" stroke="rgba(255,255,255,0.24)" stroke-width="0.16" />
-              <circle cx="88.05" cy="60.7" r="0.46" fill="url(#armShell)" stroke="rgba(255,255,255,0.24)" stroke-width="0.16" />
-              <circle id="restDot" cx="86" cy="62.9" r="0.5" fill="url(#armMetal)" stroke="rgba(0,0,0,0.4)" stroke-width="0.14" />
+              <!-- MD Vinyl風: 半透明の円形台座。アームレストは置かず、
+                   右端の休止位置でそのまま止まる -->
+              <ellipse cx="80" cy="17.7" rx="6.2" ry="1.05" fill="rgba(0,0,0,0.28)" filter="url(#armTinyBlur)" />
+              <circle cx="80" cy="10" r="7.4" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.20)" stroke-width="0.25" />
+              <circle cx="80" cy="10" r="6.1" fill="rgba(0,0,0,0.10)" stroke="rgba(255,255,255,0.10)" stroke-width="0.2" />
+              <path d="M 74.6 6.2 a 7.4 7.4 0 0 1 3.6 -3.2" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="0.34" stroke-linecap="round" />
+              <circle id="restDot" cx="86" cy="64" r="0.5" fill="#7d838d" opacity="0" />
             </g>
             <g id="armGroup" style="transform-box: view-box; transform-origin: 80px 10px;">
-              <g opacity="0.34" transform="translate(0.85 1.45)" filter="url(#armSoftShadow)">
-                <line x1="80" y1="4" x2="80" y2="64" stroke="#000" stroke-width="2.2" stroke-linecap="round" />
-                <rect x="76.4" y="0.4" width="7.2" height="8.8" rx="1.5" fill="#000" />
-                <rect x="77.6" y="51.5" width="6.4" height="11" rx="1.6" fill="#000" transform="rotate(13 80 64)" />
+              <g opacity="0.30" transform="translate(0.7 1.25)" filter="url(#armSoftShadow)">
+                <line x1="80" y1="8" x2="80" y2="62" stroke="#000" stroke-width="1.7" stroke-linecap="round" />
+                <rect x="75.9" y="1.4" width="8.2" height="7.4" rx="1.1" fill="#000" />
+                <rect x="77.9" y="52.8" width="4.2" height="10" rx="1" fill="#000" transform="rotate(13 80 64)" />
               </g>
-              <polygon points="79.22,9 80.78,9 80.52,55 79.48,55" fill="url(#armTube)" stroke="rgba(0,0,0,0.55)" stroke-width="0.16" stroke-linejoin="round" />
-              <line x1="79.3" y1="9.4" x2="79.55" y2="54.6" stroke="rgba(0,0,0,0.5)" stroke-width="0.16" stroke-linecap="round" />
-              <line x1="80.7" y1="9.4" x2="80.45" y2="54.6" stroke="rgba(0,0,0,0.42)" stroke-width="0.16" stroke-linecap="round" />
-              <line x1="80.24" y1="12" x2="80.18" y2="52" stroke="rgba(255,255,255,0.16)" stroke-width="0.28" stroke-linecap="round" />
-              <line x1="79.78" y1="10.5" x2="79.86" y2="54.2" stroke="rgba(255,255,255,0.55)" stroke-width="0.2" stroke-linecap="round" />
-              <rect x="78.95" y="11.2" width="2.1" height="3.2" rx="0.8" fill="url(#armBlock)" stroke="rgba(255,255,255,0.16)" stroke-width="0.18" />
-              <line x1="79.15" y1="11.55" x2="80.85" y2="11.55" stroke="rgba(255,255,255,0.32)" stroke-width="0.22" stroke-linecap="round" />
-              <rect x="79.05" y="51.4" width="1.9" height="3.6" rx="0.7" fill="url(#armBlock)" stroke="rgba(255,255,255,0.16)" stroke-width="0.18" />
-              <line x1="79.25" y1="51.75" x2="80.75" y2="51.75" stroke="rgba(255,255,255,0.3)" stroke-width="0.22" stroke-linecap="round" />
-              <rect x="76.4" y="0.4" width="7.2" height="8.8" rx="1.5" fill="url(#armBlock)" stroke="rgba(255,255,255,0.18)" stroke-width="0.25" />
-              <rect x="77.7" y="0.9" width="0.9" height="7.8" rx="0.45" fill="rgba(255,255,255,0.1)" />
-              <line x1="76.85" y1="3.1" x2="83.15" y2="3.1" stroke="rgba(0,0,0,0.55)" stroke-width="0.28" stroke-linecap="round" />
-              <line x1="76.85" y1="3.42" x2="83.15" y2="3.42" stroke="rgba(255,255,255,0.13)" stroke-width="0.16" stroke-linecap="round" />
-              <line x1="76.85" y1="5" x2="83.15" y2="5" stroke="rgba(0,0,0,0.55)" stroke-width="0.28" stroke-linecap="round" />
-              <line x1="76.85" y1="5.32" x2="83.15" y2="5.32" stroke="rgba(255,255,255,0.13)" stroke-width="0.16" stroke-linecap="round" />
-              <line x1="76.85" y1="6.9" x2="83.15" y2="6.9" stroke="rgba(0,0,0,0.55)" stroke-width="0.28" stroke-linecap="round" />
-              <line x1="76.85" y1="7.22" x2="83.15" y2="7.22" stroke="rgba(255,255,255,0.13)" stroke-width="0.16" stroke-linecap="round" />
-              <rect x="78.1" y="-2.1" width="3.8" height="2.8" rx="0.8" fill="url(#armBlock)" stroke="rgba(255,255,255,0.16)" stroke-width="0.25" />
-              <line x1="76.75" y1="0.85" x2="83.25" y2="0.85" stroke="rgba(255,255,255,0.26)" stroke-width="0.3" stroke-linecap="round" />
-              <circle cx="80" cy="10" r="2.3" fill="url(#armPivot)" stroke="rgba(255,255,255,0.2)" stroke-width="0.22" />
-              <circle cx="80" cy="10" r="1.45" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.22" />
-              <circle cx="80" cy="10" r="0.95" fill="#141519" stroke="rgba(0,0,0,0.6)" stroke-width="0.2" />
-              <circle cx="80" cy="10" r="0.34" fill="url(#armMetal)" />
-              <line x1="79.78" y1="10" x2="80.22" y2="10" stroke="rgba(0,0,0,0.55)" stroke-width="0.16" stroke-linecap="round" />
+              <!-- 細い銀のアーム -->
+              <polygon points="79.48,8.5 80.52,8.5 80.38,53.5 79.62,53.5" fill="url(#armTube)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" stroke-linejoin="round" />
+              <line x1="79.86" y1="10" x2="79.94" y2="52" stroke="rgba(255,255,255,0.65)" stroke-width="0.18" stroke-linecap="round" />
+              <line x1="80.42" y1="10" x2="80.3" y2="52" stroke="rgba(0,0,0,0.35)" stroke-width="0.14" stroke-linecap="round" />
+              <rect x="79.25" y="7.8" width="1.5" height="2.6" rx="0.6" fill="#101114" stroke="rgba(255,255,255,0.14)" stroke-width="0.16" />
+              <!-- 黒いブロック状ピボット -->
+              <rect x="78.5" y="0.25" width="4" height="1.5" rx="0.7" fill="#1d1e23" stroke="rgba(255,255,255,0.14)" stroke-width="0.18" />
+              <line x1="78.9" y1="0.55" x2="82.1" y2="0.55" stroke="rgba(255,255,255,0.28)" stroke-width="0.2" stroke-linecap="round" />
+              <rect x="75.9" y="1.4" width="8.2" height="7.4" rx="1.1" fill="url(#armBlock)" stroke="rgba(255,255,255,0.14)" stroke-width="0.2" />
+              <polygon points="76.6,1.4 83.4,1.4 82.6,2.6 77.4,2.6" fill="rgba(255,255,255,0.13)" />
+              <rect x="76.25" y="1.9" width="0.7" height="6.4" rx="0.35" fill="rgba(255,255,255,0.10)" />
+              <line x1="76.4" y1="7.95" x2="83.6" y2="7.95" stroke="rgba(0,0,0,0.55)" stroke-width="0.25" stroke-linecap="round" />
+              <line x1="76.4" y1="8.22" x2="83.6" y2="8.22" stroke="rgba(255,255,255,0.10)" stroke-width="0.14" stroke-linecap="round" />
+              <circle cx="80" cy="10" r="1.9" fill="url(#armPivot)" stroke="rgba(255,255,255,0.18)" stroke-width="0.2" />
+              <circle cx="80" cy="10" r="1.05" fill="#101114" stroke="rgba(0,0,0,0.55)" stroke-width="0.16" />
+              <circle cx="80" cy="10" r="0.38" fill="url(#armMetal)" />
+              <!-- 黒いヘッドシェル -->
               <g transform="translate(80 64) rotate(13)">
-                <path d="M 2.3 -10.5 q 2.6 0.4 2.8 2.3" fill="none" stroke="#43474f" stroke-width="0.5" stroke-linecap="round" />
-                <path d="M 2.3 -10.5 q 2.6 0.4 2.8 2.3" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="0.16" stroke-linecap="round" />
-                <rect x="-2.3" y="-12.5" width="4.6" height="10.6" rx="1.2" fill="url(#armShell)" stroke="rgba(255,255,255,0.2)" stroke-width="0.25" />
-                <rect x="-1.95" y="-12.1" width="0.65" height="9.8" rx="0.3" fill="rgba(255,255,255,0.1)" />
-                <line x1="-1.9" y1="-11.9" x2="1.9" y2="-11.9" stroke="rgba(255,255,255,0.26)" stroke-width="0.3" stroke-linecap="round" />
-                <circle cx="-1.05" cy="-10.7" r="0.34" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" />
-                <circle cx="1.05" cy="-10.7" r="0.34" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.12" />
-                <line x1="-1.27" y1="-10.7" x2="-0.83" y2="-10.7" stroke="rgba(0,0,0,0.5)" stroke-width="0.13" stroke-linecap="round" />
-                <line x1="0.83" y1="-10.7" x2="1.27" y2="-10.7" stroke="rgba(0,0,0,0.5)" stroke-width="0.13" stroke-linecap="round" />
-                <rect x="-1.7" y="-2.3" width="3.4" height="2.8" rx="0.7" fill="url(#armBlock)" stroke="rgba(255,255,255,0.18)" stroke-width="0.22" />
-                <line x1="-1.2" y1="-1.15" x2="1.2" y2="-1.15" stroke="rgba(255,255,255,0.22)" stroke-width="0.22" stroke-linecap="round" />
-                <ellipse cx="0.45" cy="1.95" rx="0.75" ry="0.22" fill="rgba(0,0,0,0.35)" filter="url(#armTinyBlur)" />
-                <line x1="-0.1" y1="0.3" x2="0.38" y2="1.25" stroke="#c9ccd2" stroke-width="0.42" stroke-linecap="round" />
-                <line x1="-0.1" y1="0.3" x2="0.38" y2="1.25" stroke="rgba(255,255,255,0.75)" stroke-width="0.14" stroke-linecap="round" />
-                <polygon points="0.38,1.05 0.72,1.5 0.38,1.85 0.08,1.5" fill="#eceef0" stroke="rgba(0,0,0,0.38)" stroke-width="0.12" stroke-linejoin="round" />
+                <path d="M 1.8 -9.8 q 2.4 0.2 2.9 1.9" fill="none" stroke="#3c4048" stroke-width="0.45" stroke-linecap="round" />
+                <path d="M 1.8 -9.8 q 2.4 0.2 2.9 1.9" fill="none" stroke="rgba(255,255,255,0.30)" stroke-width="0.14" stroke-linecap="round" />
+                <rect x="-1.05" y="-12.6" width="2.1" height="1.8" rx="0.6" fill="#101114" stroke="rgba(255,255,255,0.14)" stroke-width="0.16" />
+                <rect x="-1.85" y="-11.2" width="3.7" height="9.4" rx="0.9" fill="url(#armShell)" stroke="rgba(255,255,255,0.16)" stroke-width="0.2" />
+                <rect x="-1.5" y="-10.8" width="0.55" height="8.6" rx="0.28" fill="rgba(255,255,255,0.12)" />
+                <line x1="-1.55" y1="-2.45" x2="1.55" y2="-2.45" stroke="rgba(255,255,255,0.18)" stroke-width="0.2" stroke-linecap="round" />
+                <circle cx="-0.95" cy="-9.9" r="0.3" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.1" />
+                <circle cx="0.95" cy="-9.9" r="0.3" fill="url(#armMetal)" stroke="rgba(0,0,0,0.45)" stroke-width="0.1" />
+                <rect x="-1.35" y="-2.1" width="2.7" height="2.2" rx="0.6" fill="#0c0c0e" stroke="rgba(255,255,255,0.14)" stroke-width="0.16" />
+                <ellipse cx="0.5" cy="1.55" rx="0.8" ry="0.22" fill="rgba(0,0,0,0.32)" filter="url(#armTinyBlur)" />
+                <line x1="-0.15" y1="0.1" x2="0.25" y2="0.95" stroke="#c9ccd2" stroke-width="0.38" stroke-linecap="round" />
+                <polygon points="0.25,0.8 0.55,1.18 0.25,1.5 -0.02,1.18" fill="#eceef0" stroke="rgba(0,0,0,0.35)" stroke-width="0.1" stroke-linejoin="round" />
               </g>
             </g>
           </svg>
@@ -3143,17 +3242,51 @@ function closeDetail() {
 }
 
 /* ---------------- tabs ---------------- */
+var viewAnimTimer = 0;
 function switchTab(tab) {
   if (tab !== "player" && recordOnly) setRecordOnly(false);
+  var prev = currentTab;
   currentTab = tab;
-  $("playerView").style.display = tab === "player" ? "" : "none";
-  $("browseView").style.display = tab === "browse" ? "flex" : "none";
   $("tabPlayer").classList.toggle("selected", tab === "player");
   $("tabPlayer").setAttribute("aria-pressed", String(tab === "player"));
   $("tabBrowse").classList.toggle("selected", tab === "browse");
   $("tabBrowse").setAttribute("aria-pressed", String(tab === "browse"));
   if (tab === "browse" && !openItem) renderBrowse();
   schedulePoll();
+  var player = $("playerView"), browse = $("browseView");
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prev === tab || reduceMotion) {
+    clearTimeout(viewAnimTimer);
+    player.style.display = tab === "player" ? "" : "none";
+    browse.style.display = tab === "browse" ? "flex" : "none";
+    player.style.transform = ""; player.style.opacity = ""; player.style.zIndex = "";
+    browse.style.transform = ""; browse.style.opacity = ""; browse.style.zIndex = "";
+    return;
+  }
+  // プレイヤー→選択は右から、選択→プレイヤーは左から入ってくる。
+  // 出ていく画面は少しだけ逆へ流れて薄くなる（ぬるっとした遷移）
+  var incoming = tab === "browse" ? browse : player;
+  var outgoing = tab === "browse" ? player : browse;
+  var dir = tab === "browse" ? 1 : -1;
+  clearTimeout(viewAnimTimer);
+  incoming.style.display = tab === "browse" ? "flex" : "";
+  outgoing.style.display = prev === "browse" ? "flex" : "";
+  incoming.style.zIndex = "3"; outgoing.style.zIndex = "2";
+  incoming.style.transition = "none"; outgoing.style.transition = "none";
+  incoming.style.transform = "translateX(" + (dir * 100) + "%)";
+  incoming.style.opacity = "1";
+  outgoing.style.transform = "translateX(0)";
+  outgoing.style.opacity = "1";
+  void incoming.offsetWidth;
+  incoming.style.transition = ""; outgoing.style.transition = "";
+  incoming.style.transform = "translateX(0)";
+  outgoing.style.transform = "translateX(" + (-dir * 28) + "%)";
+  outgoing.style.opacity = "0.55";
+  viewAnimTimer = setTimeout(function () {
+    outgoing.style.display = "none";
+    outgoing.style.transform = ""; outgoing.style.opacity = ""; outgoing.style.zIndex = "";
+    incoming.style.transform = ""; incoming.style.zIndex = "";
+  }, 540);
 }
 
 /* ---------------- setup / settings ---------------- */
@@ -3281,8 +3414,11 @@ function toggleDeviceMenu(open) {
    （左スリーブ・右盤・曲名左上/アーティスト左下）にする。
    スマホ縦の通常表示は元の構図のまま */
 var wideMq = window.matchMedia("(min-width: 1024px), (orientation: landscape) and (min-width: 640px)");
+var landscapeMq = window.matchMedia("(orientation: landscape)");
 function syncLayoutMode() {
-  var md = recordOnly || wideMq.matches;
+  // レコードだけ表示は、横に傾けたら左ジャケット・右盤の横向き構図、
+  // 縦のままなら元の巨大盤の構図にする
+  var md = wideMq.matches || (recordOnly && landscapeMq.matches);
   document.body.classList.toggle("md-layout", md);
   // 文脈名（アルバム名など）: 横長では曲名の上の小さい行として左下へ、
   // スマホ縦では今まで通り左上へ置く
@@ -3294,6 +3430,8 @@ function syncLayoutMode() {
 }
 if (wideMq.addEventListener) wideMq.addEventListener("change", syncLayoutMode);
 else if (wideMq.addListener) wideMq.addListener(syncLayoutMode);
+if (landscapeMq.addEventListener) landscapeMq.addEventListener("change", syncLayoutMode);
+else if (landscapeMq.addListener) landscapeMq.addListener(syncLayoutMode);
 var fsHintTimer = 0;
 // レコードだけ表示は手動（ボタン/Fキー/タップ）と自動（ブラウザ全画面）の
 // 2系統。どちらか一方がONなら表示し、自動側は全画面を抜けたら勝手に戻る
