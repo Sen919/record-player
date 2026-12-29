@@ -1803,7 +1803,10 @@ function extractColor(url) {
 
 /* ---------------- turntable geometry ---------------- */
 var CENTER = { x: 30, y: 50 }, GROOVE_OUTER = 41, GROOVE_INNER = 25.5;
-var PIVOT = { x: 81, y: 8 }, ARM_LEN = 58, REST = { x: 81, y: 66 }, LIFT_ANGLE = 97;
+/* レストはピボットから79°（真下90°より右へ11°）。針先は盤の縁(x=77)から
+   約15%離れ、スマホでもヘッドシェルが画面右端に触れない位置。
+   停止時はここへ戻り、ドラッグの右限界も REST_ANGLE 経由でここになる。 */
+var PIVOT = { x: 81, y: 8 }, ARM_LEN = 58, REST = { x: 92.06, y: 64.94 }, LIFT_ANGLE = 97;
 var REST_ANGLE = Math.atan2(REST.y - PIVOT.y, REST.x - PIVOT.x) * 180 / Math.PI;
 function groovePoint(fraction) {
   var r = GROOVE_OUTER + (GROOVE_INNER - GROOVE_OUTER) * fraction;
