@@ -635,12 +635,221 @@
     .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 </style>
+
+<style>
+  /* ============================================================
+     MD Vinyl 構図（横長画面＋レコードだけ表示）とモザイク一覧。
+     盤・針の内部座標（CENTER/PIVOT/溝/レスト、#discBtn や #grip の
+     % 配置）は一切変えず、#stage 全体の位置と大きさだけを動かす。
+     針ドラッグは stage の getBoundingClientRect 基準なので、
+     配置が変わってもそのまま追随する（回転はスリーブ側だけ）。
+     スマホ通常表示（縦・通常）には md-layout が付かないので不変。
+     ============================================================ */
+  #sleeve, #jacketBackdrop { display: none; }
+  body.md-layout {
+    --disc: min(50vw, 70dvh);
+    --stage-w: calc(var(--disc) / 0.94);
+    --sleeve-w: calc(var(--disc) * 0.84);
+    --shift: max(0px, calc((50vw - var(--disc)) * 0.3));
+    --center-y: 46dvh;
+  }
+  body.record-only.md-layout { --disc: min(50vw, 80dvh); --center-y: 50dvh; }
+
+  /* ジャケットの世界観を背景にも薄く敷く（画像2の左側アートの代わり）。
+     同じ画像URLの再利用なので追加の通信はほぼない */
+  body.md-layout #jacketBackdrop {
+    display: block; position: absolute; inset: 0; z-index: 0;
+    overflow: hidden; pointer-events: none; opacity: 0.36;
+  }
+  #jacketBackdrop img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    filter: blur(38px) saturate(1.25) brightness(0.72); transform: scale(1.18);
+  }
+  body.md-layout #playerView { padding: 0; }
+  body.md-layout #topbar {
+    max-width: none;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) clamp(20px, 3.5vw, 48px) 10px;
+  }
+  body.md-layout #stageWrap { position: static; }
+
+  /* スリーブ: 左に少し傾けて置き、盤が右から重なる（画像3） */
+  @keyframes sleeve-in {
+    from { opacity: 0; transform: rotate(-3.4deg) translateX(-16px); }
+    to { opacity: 1; transform: rotate(-2deg); }
+  }
+  body.md-layout #sleeve {
+    display: block; position: absolute; z-index: 1; aspect-ratio: 1;
+    width: var(--sleeve-w);
+    left: calc(50vw - var(--disc) * 0.86 - var(--shift));
+    top: calc(var(--center-y) - var(--sleeve-w) / 2 - 1dvh);
+    transform: rotate(-2deg); border-radius: 2px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.22);
+    background:
+      linear-gradient(145deg, rgba(255,255,255,0.20), transparent 55%),
+      var(--bg-base);
+    box-shadow: 0 34px 72px rgba(0,0,0,0.48), 0 5px 18px rgba(0,0,0,0.35);
+    animation: sleeve-in 480ms cubic-bezier(.4,0,.2,1);
+  }
+  body.md-layout #sleeve::before {
+    content: ""; position: absolute; left: 19%; top: 19%; width: 62%; aspect-ratio: 1;
+    border-radius: 999px; opacity: 0.85;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,0.85) 0 17%, transparent 18%),
+      repeating-radial-gradient(circle at 50% 50%, #171717 0 3px, #232323 4px, #121212 6px);
+  }
+  #sleeve img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  body.md-layout #sleeve::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(255,255,255,0.20), transparent 3.5%, transparent 96%, rgba(0,0,0,0.18)),
+      linear-gradient(180deg, rgba(0,0,0,0.22), transparent 42%, transparent 72%, rgba(0,0,0,0.22));
+  }
+  @media (prefers-reduced-motion: reduce) { body.md-layout #sleeve { animation: none; } }
+
+  /* 盤: 右側。stage 左端が画面中央付近に来ると盤面は右半分を占め、
+     ピボットとレストは右端近くに収まる（内部座標は元のまま） */
+  body.md-layout #stage, body.md-layout #stage.compact {
+    position: absolute; z-index: 2; width: var(--stage-w);
+    left: calc(50vw - var(--shift));
+    top: calc(var(--center-y) - var(--stage-w) / 2);
+    transform: none;
+    transition: width 450ms cubic-bezier(.4,0,.2,1), left 450ms cubic-bezier(.4,0,.2,1), top 450ms cubic-bezier(.4,0,.2,1);
+  }
+  /* ラベルは MD Vinyl 寄りに少し小さく（中心は盤の中心のまま） */
+  body.md-layout #label, body.md-layout #labelSheen { width: 36%; left: 12%; top: 32%; }
+
+  /* 盤の色はジャケットの明るさに寄せる: 明るい盤面は白盤（画像3）、
+     暗い盤面はクリア盤（画像2）、中間は黒盤のまま */
+  body.md-layout.disc-white #discFace {
+    background:
+      conic-gradient(from 205deg, transparent 0deg, rgba(0,0,0,0.07) 26deg, rgba(0,0,0,0.02) 58deg, transparent 84deg, transparent 185deg, rgba(0,0,0,0.05) 211deg, transparent 264deg),
+      radial-gradient(circle at 50% 50%, transparent 0 72%, rgba(0,0,0,0.07) 72.6% 73.4%, transparent 74%),
+      radial-gradient(circle at 50% 50%, transparent 0 86%, rgba(0,0,0,0.08) 86.6% 87.4%, transparent 88%),
+      repeating-radial-gradient(circle at 50% 50%, #f5f5f2 0px, #f5f5f2 3px, #e3e3de 4px, #efefeb 6px),
+      radial-gradient(circle at 38% 32%, #ffffff, #e8e8e3 68%);
+    box-shadow: 0 22px 44px rgba(0,0,0,0.38), inset 0 0 0 2px rgba(0,0,0,0.10), inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -3px 6px rgba(0,0,0,0.14);
+  }
+  body.md-layout.disc-clear #discFace {
+    background:
+      conic-gradient(from 205deg, transparent 0deg, rgba(255,255,255,0.34) 26deg, rgba(255,255,255,0.08) 58deg, transparent 84deg, transparent 185deg, rgba(255,255,255,0.24) 211deg, rgba(255,255,255,0.05) 240deg, transparent 264deg),
+      radial-gradient(circle at 50% 50%, transparent 0 72%, rgba(255,255,255,0.20) 72.6% 73.4%, transparent 74%),
+      radial-gradient(circle at 50% 50%, transparent 0 86%, rgba(255,255,255,0.22) 86.6% 87.4%, transparent 88%),
+      repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,0.13) 0px, rgba(255,255,255,0.13) 3px, rgba(255,255,255,0.05) 4px, rgba(255,255,255,0.09) 6px),
+      radial-gradient(circle at 38% 32%, rgba(235,242,250,0.24), rgba(210,222,235,0.10) 68%);
+    box-shadow: 0 22px 44px rgba(0,0,0,0.34), inset 0 0 0 2px rgba(255,255,255,0.34), inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -3px 6px rgba(0,0,0,0.22);
+  }
+  body.md-layout.disc-clear #label img { filter: brightness(0.52) saturate(0.72) contrast(1.12); }
+
+  /* 曲名は左上、アーティストは左下（画像2）。操作列は右下に退避 */
+  body.md-layout #bottomBar { position: static; margin: 0; padding: 0; max-width: none; border-top: none; }
+  body.md-layout #bottomFlex { display: block; }
+  body.md-layout #bottomFlex > div:first-child { padding-right: 0; }
+  body.md-layout #titleBlock {
+    position: absolute; z-index: 40; display: flex; flex-direction: column;
+    left: clamp(20px, 3.5vw, 48px);
+    top: calc(env(safe-area-inset-top, 0px) + 74px); bottom: 20px;
+    width: min(34vw, 460px);
+  }
+  body.md-layout #trackTitle { font-size: clamp(30px, 3.4vw, 52px); line-height: 1.14; }
+  body.md-layout #trackTitle.len-s  { font-size: clamp(27px, 3vw, 44px); }
+  body.md-layout #trackTitle.len-m  { font-size: clamp(24px, 2.6vw, 38px); }
+  body.md-layout #trackTitle.len-l  { font-size: clamp(21px, 2.2vw, 32px); }
+  body.md-layout #trackTitle.len-xl { font-size: clamp(18px, 1.9vw, 27px); }
+  body.md-layout #trackArtist {
+    margin-top: auto; font-size: clamp(15px, 1.4vw, 20px);
+    font-weight: 700; letter-spacing: 0.04em;
+  }
+  body.md-layout #controls {
+    position: absolute; z-index: 40; justify-content: flex-end;
+    right: clamp(20px, 3.5vw, 48px); bottom: 20px;
+  }
+  body.md-layout #quickBtns {
+    right: clamp(20px, 3.5vw, 48px); top: auto; bottom: 106px;
+  }
+  body.md-layout #guide, body.md-layout #notice {
+    position: absolute; z-index: 60; left: 50%; transform: translateX(-50%);
+    bottom: 118px; margin: 0; width: min(560px, 92vw);
+  }
+  body.md-layout #notice { width: fit-content; max-width: 92vw; }
+
+  /* レコードだけ表示: 操作列は消したまま、曲名とアーティストだけ残す */
+  body.record-only.md-layout #bottomBar { display: block !important; }
+  body.record-only.md-layout #controls, body.record-only.md-layout #quickBtns,
+  body.record-only.md-layout #deviceWrap { display: none !important; }
+  body.record-only.md-layout #titleBlock {
+    top: calc(env(safe-area-inset-top, 0px) + 30px);
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 30px);
+  }
+  /* スマホ縦の全画面: 左列を広げて曲名が細切れにならないように */
+  @media (max-width: 639px) {
+    body.record-only.md-layout #titleBlock { width: min(74vw, 460px); left: 22px; }
+    body.record-only.md-layout #trackTitle { font-size: 34px; }
+    body.record-only.md-layout #trackTitle.len-s  { font-size: 30px; }
+    body.record-only.md-layout #trackTitle.len-m  { font-size: 26px; }
+    body.record-only.md-layout #trackTitle.len-l  { font-size: 23px; }
+    body.record-only.md-layout #trackTitle.len-xl { font-size: 20px; }
+    body.record-only.md-layout #trackArtist { font-size: 16px; }
+  }
+  /* 横向きスマホなど低い画面: 上下の余白を詰める */
+  @media (max-height: 500px) {
+    body.md-layout { --disc: min(50vw, 64dvh); --center-y: 48dvh; }
+    body.record-only.md-layout { --disc: min(50vw, 84dvh); --center-y: 50dvh; }
+    body.md-layout #titleBlock { top: calc(env(safe-area-inset-top, 0px) + 58px); bottom: 14px; }
+    body.record-only.md-layout #titleBlock { top: calc(env(safe-area-inset-top, 0px) + 20px); bottom: 20px; }
+    body.md-layout #trackTitle { font-size: 27px; }
+    body.md-layout #trackTitle.len-s, body.md-layout #trackTitle.len-m { font-size: 24px; }
+    body.md-layout #trackTitle.len-l, body.md-layout #trackTitle.len-xl { font-size: 20px; }
+    body.md-layout #trackArtist { font-size: 14px; }
+    body.md-layout #controls { bottom: 12px; }
+    body.md-layout #quickBtns { bottom: 92px; }
+  }
+
+  /* ---------- アルバム一覧: 隙間ほぼなしのモザイク（画像1） ---------- */
+  .browse-inner { max-width: none; padding: 0; }
+  .browse-head, .chip-row { margin-inline: clamp(16px, 3vw, 40px); }
+  #searchInput, #artistSearchInput {
+    width: calc(100% - clamp(32px, 6vw, 80px));
+    margin-inline: clamp(16px, 3vw, 40px);
+  }
+  .scroll-area { margin-top: 18px; padding-bottom: 0; }
+  .section-title { margin-inline: clamp(16px, 3vw, 40px); }
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  @media (min-width: 1024px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (min-width: 1600px) { .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+  .tile { position: relative; contain-intrinsic-size: auto 140px; }
+  .tile:active { transform: none; opacity: 0.82; }
+  .tile .cover, .tile.artist .cover { border-radius: 0; border: none; }
+  .tile.current .cover { box-shadow: none; }
+  .tile.current .cover::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    box-shadow: inset 0 0 0 3px #fff;
+  }
+  .tile .badge { right: 0; top: 0; z-index: 3; border-radius: 0; padding: 3px 6px; font-size: 9px; }
+  /* ラベルは通常隠し、ホバー/フォーカス時だけジャケット上に重ねる */
+  .tile .t-title {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+    margin: 0; min-height: 0; padding: 24px 8px 7px;
+    font-size: 12px; line-height: 1.3; pointer-events: none;
+    background: linear-gradient(180deg, transparent, rgba(0,0,0,0.84));
+    opacity: 0; transition: opacity 140ms ease;
+  }
+  @media (hover: hover) { .tile:hover .t-title { opacity: 1; } }
+  .tile:focus-visible .t-title { opacity: 1; }
+  .tile .t-sub { display: none; }
+  .grid .skeleton .cover { border-radius: 0; }
+  .grid .skeleton .bar { display: none; }
+  #detailView { padding: 0 clamp(16px, 3vw, 40px); }
+  #detailView .grid { margin-inline: calc(-1 * clamp(16px, 3vw, 40px)); }
+  #detailView .section-title { margin-inline: 0; }
+</style>
 </head>
 <body>
 <div id="app">
   <div id="main">
     <!-- player -->
     <main id="playerView">
+      <div id="jacketBackdrop" aria-hidden="true"><img id="backdropImg" alt="" draggable="false" style="display:none" /></div>
       <div id="topbar">
         <p id="contextName" class="dim shadow-text">レコードプレーヤー</p>
         <div class="top-btns">
@@ -664,6 +873,7 @@
       </div>
 
       <div id="stageWrap">
+        <div id="sleeve" aria-hidden="true"><img id="sleeveImg" alt="" draggable="false" style="display:none" /></div>
         <div id="stage">
           <div id="discShadow" aria-hidden="true"></div>
           <button id="discBtn" type="button" aria-label="レコードをタップして再生">
@@ -1434,6 +1644,8 @@ function applyBg() {
   root.setProperty("--bg-gradient", gradient);
   root.setProperty("--bg-base", base);
   $("label").style.background = shade(rgb, 0.92);
+  document.body.classList.toggle("disc-white", l >= 0.68);
+  document.body.classList.toggle("disc-clear", l <= 0.30);
   var themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute("content", base);
 }
@@ -1581,14 +1793,17 @@ function renderPlayer() {
   updateCurrentHighlights();
 }
 function setJacket(url) {
-  var img = $("labelImg");
-  if (url) {
-    if (img.getAttribute("src") !== url) { img.src = url; }
-    img.style.display = "block";
-    extractColor(url).then(function (c) { if (c) { autoColor = c; applyBg(); } });
-  } else {
-    img.style.display = "none"; img.removeAttribute("src");
-  }
+  ["labelImg", "sleeveImg", "backdropImg"].forEach(function (id) {
+    var img = $(id);
+    if (!img) return;
+    if (url) {
+      if (img.getAttribute("src") !== url) { img.src = url; }
+      img.style.display = "block";
+    } else {
+      img.style.display = "none"; img.removeAttribute("src");
+    }
+  });
+  if (url) extractColor(url).then(function (c) { if (c) { autoColor = c; applyBg(); } });
 }
 
 /* ---------------- polling ---------------- */
@@ -2378,14 +2593,14 @@ function sectionsHtml(sections) {
   return sections.map(function (section) {
     if (section.html) return section.html;
     if (!section.items.length) return "";
-    return '<div style="margin-bottom:24px">'
+    return '<div style="margin-bottom:16px">'
       + (section.title ? '<h3 class="section-title dim shadow-text">' + esc(section.title) + "</h3>" : "")
       + '<div class="grid">' + section.items.map(tileHtml).join("") + "</div></div>";
   }).join("");
 }
 function skeletonHtml() {
   var cells = "";
-  for (var i = 0; i < 9; i++) cells += '<div class="skeleton"><div class="cover"></div><div class="bar"></div><div class="bar short"></div></div>';
+  for (var i = 0; i < 18; i++) cells += '<div class="skeleton"><div class="cover"></div><div class="bar"></div><div class="bar short"></div></div>';
   return '<div class="grid" aria-label="読み込み中">' + cells + "</div>";
 }
 var browseItems = {}; // uri -> item (tile click lookup)
@@ -3154,10 +3369,20 @@ function toggleDeviceMenu(open) {
 }
 
 /* ---------------- レコードだけ表示 ---------------- */
+/* 横長画面（PC・横向き）とレコードだけ表示のときだけ MD Vinyl 構図
+   （左スリーブ・右盤・曲名左上/アーティスト左下）にする。
+   スマホ縦の通常表示は元の構図のまま */
+var wideMq = window.matchMedia("(min-width: 1024px), (orientation: landscape) and (min-width: 640px)");
+function syncLayoutMode() {
+  document.body.classList.toggle("md-layout", recordOnly || wideMq.matches);
+}
+if (wideMq.addEventListener) wideMq.addEventListener("change", syncLayoutMode);
+else if (wideMq.addListener) wideMq.addListener(syncLayoutMode);
 var fsHintTimer = 0;
 function setRecordOnly(on) {
   recordOnly = !!on;
   document.body.classList.toggle("record-only", recordOnly);
+  syncLayoutMode();
   var btn = $("fsBtn");
   if (btn) {
     btn.setAttribute("aria-pressed", String(recordOnly));
@@ -3412,6 +3637,7 @@ function setVinylNoiseVolume(value) {
 
 /* ---------------- init ---------------- */
 function init() {
+  syncLayoutMode();
   applyBg();
   if (playback && playback.track) setJacket(playback.track.img);
   initGrip();
