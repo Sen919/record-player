@@ -893,11 +893,14 @@
     opacity: 1;
   }
   /* 針: 画像420x745、ピボット中心(210,100)、針先(210,710)。
-     針先までの長さが従来の ARM_LEN=50（stage幅%）になる幅 34.43% で置き、
-     ピボットが従来の PIVOT(72%,10%) に重なる位置に固定する */
+     針先までの長さが ARM_LEN=58（stage幅%）になる幅 39.93% で置き、
+     ピボットが PIVOT(81%,8%) に重なる位置に固定する。
+     半透明台座の円は画像内中心(210,155)・半径約105pxで、stage座標では
+     中心(81%,13.2%)・半径約10.0%。盤(中心30%,50%・半径47%)との
+     中心間距離は約62.9%で、円同士の隙間は約5.9%空く(盤に被らない) */
   #armBase, #armImg {
     position: absolute; z-index: 30; pointer-events: none;
-    width: 34.43%; aspect-ratio: 420 / 745; left: 54.79%; top: 1.8%;
+    width: 39.93%; aspect-ratio: 420 / 745; left: 61.03%; top: -1.51%;
     background-size: 100% 100%; background-repeat: no-repeat;
   }
   #armBase { z-index: 29; background-image: var(--arm-base-img); }
@@ -949,31 +952,64 @@
 </style>
 <style>
   /* ============================================================
-     下の帯をなくす: 描画範囲だけ画面最下部まで伸ばす。
-     レイアウト(タブピル・操作列・文字の位置)は一切動かさない。
-     iOSホーム画面アプリではビューポート下端が画面下端より
-     safe-area-inset-top分手前で終わるため、その分だけ
-     背景・モザイク・クリップ範囲を下へ広げる。
+     下の帯をなくす: 背景・モザイク・クリップ範囲を画面全体
+     (100lvh + 上部セーフエリア)まで明示的な高さで敷く。
+     iOSホーム画面アプリではレイアウトビューポートが画面全体より
+     上部セーフエリア分短く、bottomを負にして伸ばす方式では
+     その下端で描画が切れて単色帯が出た(実機写真で確認)。
+     そこで各レイヤーは top:0 + height:calc(100lvh + safe-top) で
+     画面最下部まで直接敷く。#appは同量のpadding-bottomで
+     中身(タブピル含む)のレイアウト位置を一切変えない
+     (内容の高さは100dvhのまま)。
+     env()はカスタムプロパティ経由にせず各所に直接書く。
      ============================================================ */
-  :root { --safe-top: env(safe-area-inset-top, 0px); }
-  /* 背景グラデーション: 最下部まで地続きに敷く */
-  body::before { bottom: calc(-1 * var(--safe-top)); }
-  /* #app: クリップ範囲だけ下へ広げ、同量のpaddingで中身の位置を維持。
+  /* ルート背景も同じ高さで敷き、ビューポート下の領域に
+     グラデーションの続きが継ぎ目なく出るようにする */
+  html {
+    background-size: 100% calc(100lvh + env(safe-area-inset-top, 0px));
+    background-position: top center;
+  }
+  /* 背景グラデーション: 画面最下部まで地続きに敷く */
+  body::before {
+    bottom: auto;
+    height: 100dvh;
+    height: calc(100lvh + env(safe-area-inset-top, 0px));
+  }
+  /* #app: クリップ範囲だけ画面全体まで広げ、paddingで中身の位置を維持。
      これでモザイクがタブピルの下を通って画面最下部まで描画できる */
-  #app { bottom: calc(-1 * var(--safe-top)); padding-bottom: var(--safe-top); }
+  #app {
+    bottom: auto;
+    height: 100dvh;
+    height: calc(100lvh + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(100lvh + env(safe-area-inset-top, 0px) - 100dvh);
+  }
   /* 選択画面: モザイクをピルの下から画面最下部まで敷く。
      最後の行がピルと重ならずスクロールし切れるよう余白も同じ分足す */
   #browseView {
-    bottom: calc(-84px - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - var(--safe-top));
+    bottom: auto;
+    height: calc(100% + 84px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))
+      + (100lvh - 100dvh) + env(safe-area-inset-top, 0px));
   }
   .scroll-area {
-    padding-bottom: calc(98px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + var(--safe-top));
+    padding-bottom: calc(98px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))
+      + (100lvh - 100dvh) + env(safe-area-inset-top, 0px));
   }
-  /* 横長のジャケットぼかし背景も最下部まで */
-  body.md-layout #jacketBackdrop { bottom: calc(-1 * var(--safe-top)); }
-  /* シートの暗幕も最下部まで(シート自体の位置はpaddingで維持) */
-  .sheet-backdrop { bottom: calc(-1 * var(--safe-top)); padding-bottom: var(--safe-top); }
-  @media (min-width: 640px) { .sheet-backdrop { padding-bottom: calc(20px + var(--safe-top)); } }
+  /* 横長のジャケットぼかし背景も画面最下部まで */
+  body.md-layout #jacketBackdrop {
+    bottom: auto;
+    height: 100dvh;
+    height: calc(100lvh + env(safe-area-inset-top, 0px));
+  }
+  /* シートの暗幕も画面最下部まで(シート自体の位置はpaddingで維持) */
+  .sheet-backdrop {
+    bottom: auto;
+    height: 100dvh;
+    height: calc(100lvh + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(100lvh + env(safe-area-inset-top, 0px) - 100dvh);
+  }
+  @media (min-width: 640px) {
+    .sheet-backdrop { padding-bottom: calc(20px + 100lvh + env(safe-area-inset-top, 0px) - 100dvh); }
+  }
 </style>
 </head>
 <body>
@@ -1767,7 +1803,7 @@ function extractColor(url) {
 
 /* ---------------- turntable geometry ---------------- */
 var CENTER = { x: 30, y: 50 }, GROOVE_OUTER = 41, GROOVE_INNER = 25.5;
-var PIVOT = { x: 72, y: 10 }, ARM_LEN = 50, REST = { x: 78.1, y: 59.6 }, LIFT_ANGLE = 88;
+var PIVOT = { x: 81, y: 8 }, ARM_LEN = 58, REST = { x: 81, y: 66 }, LIFT_ANGLE = 97;
 var REST_ANGLE = Math.atan2(REST.y - PIVOT.y, REST.x - PIVOT.x) * 180 / Math.PI;
 function groovePoint(fraction) {
   var r = GROOVE_OUTER + (GROOVE_INNER - GROOVE_OUTER) * fraction;
