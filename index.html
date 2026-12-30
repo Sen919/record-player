@@ -1393,6 +1393,76 @@ function setNeighborList(name, tracks, contextUri) {
   Store.setJson("neighbor-list", neighborList);
 }
 var detailLoadingAll = false;
+/* 実際に再生した順の履歴。シャッフルONのPREVはリスト順の前の曲ではなく
+   ここを遡り、PREVのあとのNEXTはここを進む（戻る前の曲へ戻れる）。
+   曲選択・NEXT・自然終了・外部での切り替えはすべて recordHistory に集まる。
+   tracks（その曲を選んだときのリスト並び）はメモリ内だけに持ち、
+   アーティストの曲並び等、文脈URIだけでは再生し直せない曲の復元に使う */
+var playHistory = [];
+var playHistoryIndex = -1;
+(function loadPlayHistory() {
+  var saved = Store.json("play-history");
+  if (!saved || !Array.isArray(saved.entries)) return;
+  playHistory = saved.entries.filter(function (e) { return e && e.uri; }).slice(-100)
+    .map(function (e) {
+      return { uri: e.uri, name: e.name || null, ctxUri: e.ctxUri || null,
+        ctxName: e.ctxName || null, neighborUri: e.neighborUri || null,
+        neighborName: e.neighborName || null, tracks: null };
+    });
+  playHistoryIndex = typeof saved.index === "number" ? saved.index : playHistory.length - 1;
+  if (playHistoryIndex >= playHistory.length) playHistoryIndex = playHistory.length - 1;
+  if (playHistoryIndex < -1) playHistoryIndex = -1;
+})();
+function persistPlayHistory() {
+  Store.setJson("play-history", {
+    entries: playHistory.map(function (e) {
+      return { uri: e.uri, name: e.name, ctxUri: e.ctxUri, ctxName: e.ctxName,
+        neighborUri: e.neighborUri, neighborName: e.neighborName };
+    }),
+    index: playHistoryIndex
+  });
+}
+/* このアプリで再生を指示した曲と時刻。Spotify側の反映が遅れて
+   ポーリングが前の曲を返してきても、それを「新しい再生」として
+   履歴へ積み直さないための控え。履歴の移動（PREV/NEXT）もここに入る */
+var intendedTrack = null; // {uri, at}
+function intendedActive() {
+  if (intendedTrack && Date.now() - intendedTrack.at > 6000) intendedTrack = null;
+  return intendedTrack;
+}
+function recordHistory(uri, name, ctxUri, ctxName, fromPoll) {
+  if (!uri) return;
+  var intended = intendedActive();
+  if (intended) {
+    if (uri === intended.uri) {
+      if (fromPoll) intendedTrack = null; // 指示した曲が実際に鳴り始めた
+      return;
+    }
+    if (fromPoll) return; // 反映待ちの古い曲。指示した曲が来るまで履歴を動かさない
+    intendedTrack = null; // 新しい選曲が指示を上書きする
+  }
+  var current = playHistoryIndex >= 0 ? playHistory[playHistoryIndex] : null;
+  if (current && current.uri === uri) {
+    if (!current.name && name) current.name = name;
+    if (!current.ctxUri && ctxUri) { current.ctxUri = ctxUri; current.ctxName = ctxName || null; }
+    return;
+  }
+  var inNeighbor = neighborList && neighborList.tracks
+    && neighborList.tracks.some(function (t) { return t.uri === uri; });
+  playHistory.length = playHistoryIndex + 1; // 戻った先で新しい曲が鳴ったら、進む先は捨てる
+  playHistory.push({
+    uri: uri, name: name || null, ctxUri: ctxUri || null, ctxName: ctxName || null,
+    neighborUri: inNeighbor ? neighborList.contextUri : (ctxUri || null),
+    neighborName: inNeighbor ? neighborList.name : (ctxName || null),
+    tracks: inNeighbor ? neighborList.tracks : null
+  });
+  playHistoryIndex = playHistory.length - 1;
+  if (playHistory.length > 100) {
+    playHistory.splice(0, playHistory.length - 100);
+    playHistoryIndex = playHistory.length - 1;
+  }
+  persistPlayHistory();
+}
 /* 前回止めた曲を復元する。時間が経ってSpotify側のセッションが切れても、
    曲と止めた位置が残っていれば針を落とし直して途中から再開できる。 */
 (function restoreSnapshot() {
@@ -1410,6 +1480,11 @@ var detailLoadingAll = false;
 if (!displayContext && listContext && listContext.uri) {
   displayContext = { uri: listContext.uri, name: listContext.name || null,
     trackUri: playback && playback.track ? playback.track.uri : null };
+}
+if (!playHistory.length && playback && playback.track) {
+  recordHistory(playback.track.uri, playback.track.name,
+    displayContext ? displayContext.uri : null,
+    displayContext ? displayContext.name : null, false);
 }
 function effectivePlaying() { return override ? override.playing : !!(playback && playback.playing); }
 function effectiveShuffle() { return shuffleOn !== null ? shuffleOn : !!(playback && playback.shuffle); }
@@ -2084,6 +2159,16 @@ function pollPlayer() {
       handleSpotifyShuffleState(!!j.shuffle_state, prevUri, track ? track.uri : null);
       playback.shuffle = effectiveShuffle();
       if (item) reconcileContext(j.context || null, track);
+      // 自然終了の曲送り・Spotify側での切り替えも履歴へ。指示直後の
+      // 反映待ち（前の曲が返る間）は recordHistory 側で弾く
+      if (item && track) {
+        var histCtxUri = displayContext && displayContext.uri
+          ? displayContext.uri : (playback.contextUri || null);
+        var histCtxName = displayContext && displayContext.uri === histCtxUri
+          ? displayContext.name
+          : (listContext && listContext.uri === histCtxUri ? listContext.name : null);
+        recordHistory(track.uri, track.name, histCtxUri, histCtxName, true);
+      }
       if (!(override && !override.playing)) anchor = { progress: playback.progressMs, at: Date.now() };
       if (playback.playing && !(override && !override.playing)) frozenMs = null;
       if (!playback.playing && !(override && override.playing)) frozenMs = playback.progressMs;
@@ -2218,6 +2303,21 @@ function requestPlay(intent, label) {
     var now = Date.now();
     if (lastPick.signature === signature && now - lastPick.at < 1200) return;
     lastPick = { signature: signature, at: now };
+  }
+  // 選曲・曲送りの指示時点で履歴へ積む（反映を待たずにPREVを押されても
+  // 実際に鳴るはずの曲を基準に戻れる）。再開・頭出しは同じ曲なので積まない。
+  // 文脈まるごとの再生は最初の曲が分からないため、ポーリングで積む
+  var intendedUri = intent.kind === "trackInContext" ? intent.trackUri
+    : intent.kind === "uris" && intent.uris ? intent.uris[0] : null;
+  if (intendedUri) {
+    var inList = neighborList && neighborList.tracks
+      ? neighborList.tracks.find(function (t) { return t.uri === intendedUri; }) : null;
+    var selCtx = displayContext && (!displayContext.trackUri || displayContext.trackUri === intendedUri)
+      ? displayContext : null;
+    recordHistory(intendedUri, inList && inList.name ? inList.name : label,
+      selCtx ? selCtx.uri : (intent.contextUri || null),
+      selCtx ? selCtx.name : null, false);
+    intendedTrack = { uri: intendedUri, at: Date.now() };
   }
   switchTab("player");
   executeIntent({ id: Date.now(), label: label || "選んだ曲", intent: intent });
@@ -2387,13 +2487,86 @@ function playRandomFromContext(currentUri) {
   }
   return Promise.resolve(false);
 }
+/* 履歴の曲を、その曲が鳴っていた文脈で再生し直す。キューには触らない */
+function replayHistoryEntry(entry) {
+  if (entry.ctxUri === "liked" || /^spotify:(playlist|album):/.test(entry.ctxUri || "")) {
+    playTrackInContext(entry.ctxUri, entry.uri, entry.name, entry.ctxName);
+    // 文脈の曲並びがキャッシュに無く消えた場合だけ、控えた並びを戻す
+    // （Liked Songsは取得後に並びが入るので触らない）
+    if (entry.tracks && entry.ctxUri !== "liked") {
+      setNeighborList(entry.neighborName || entry.ctxName, entry.tracks,
+        entry.neighborUri || entry.ctxUri);
+    }
+    return;
+  }
+  var tracks = entry.tracks && entry.tracks.length ? entry.tracks
+    : neighborList && neighborList.tracks
+      && neighborList.tracks.some(function (t) { return t.uri === entry.uri; })
+      ? neighborList.tracks : null;
+  if (tracks) {
+    var listUri = entry.neighborUri || entry.ctxUri
+      || (neighborList ? neighborList.contextUri : null);
+    var listName = entry.neighborName || entry.ctxName
+      || (neighborList ? neighborList.name : null);
+    setNeighborList(listName, tracks, listUri);
+    if (listUri) {
+      listContext = { uri: listUri, name: listName };
+      Store.setJson("list-context", listContext);
+    }
+    var uris = shuffledUrisStartingWith(entry.uri, tracks);
+    noteSelection(listUri, listName, entry.uri, uris);
+    requestPlay({ kind: "uris", uris: uris }, entry.name);
+    return;
+  }
+  if (entry.ctxUri) {
+    listContext = { uri: entry.ctxUri, name: entry.ctxName };
+    Store.setJson("list-context", listContext);
+    noteSelection(entry.ctxUri, entry.ctxName, entry.uri, [entry.uri]);
+    requestPlay({ kind: "uris", uris: [entry.uri] }, entry.name);
+    return;
+  }
+  playSingleTrack(entry.uri, entry.name, entry.ctxName);
+}
+/* 履歴を1つ戻る／進む。移動先を先に確定させるので、反映前に
+   連続で押されてもさらに前へ／先へ辿れる */
+function navigateHistory(dir) {
+  var target = playHistoryIndex + dir;
+  if (target < 0 || target >= playHistory.length) return false;
+  playHistoryIndex = target;
+  persistPlayHistory();
+  var entry = playHistory[target];
+  intendedTrack = { uri: entry.uri, at: Date.now() };
+  replayHistoryEntry(entry);
+  return true;
+}
+/* 履歴の現在位置を、いま鳴っている曲に合わせる。指示直後の反映待ちでは
+   指示した曲の位置を正とし、古い表示の曲へ引き戻さない */
+function syncHistoryToCurrent(currentUri) {
+  var intended = intendedActive();
+  if (intended && playHistoryIndex >= 0
+      && playHistory[playHistoryIndex].uri === intended.uri) return;
+  if (playHistoryIndex >= 0 && playHistory[playHistoryIndex].uri === currentUri) return;
+  var knownCtx = displayContext && displayContext.trackUri === currentUri ? displayContext : null;
+  recordHistory(currentUri, playback && playback.track ? playback.track.name : null,
+    knownCtx ? knownCtx.uri : null, knownCtx ? knownCtx.name : null, false);
+}
 function skipNeighbor(dir) {
   if (!tokens) { showSetup(); return; }
   if (!playback || !playback.track) { switchTab("browse"); return; }
   var currentUri = playback.track.uri;
   var ctx = listContextUri();
-  // シャッフルONのNEXTは毎回、文脈の中からランダムに選ぶ
-  if (dir > 0 && effectiveShuffle()) {
+  if (effectiveShuffle()) {
+    syncHistoryToCurrent(currentUri);
+    // PREVは実際に前に再生していた曲へ。履歴の先頭では関係ない曲へ
+    // 飛ばず、今の曲を頭出しする
+    if (dir < 0) {
+      if (navigateHistory(-1)) return;
+      requestPlay({ kind: "seekResume", trackUri: currentUri, contextUri: ctx, positionMs: 0 },
+        playback.track.name);
+      return;
+    }
+    // PREVで戻ったあとのNEXTは、戻る前の曲へ進む。進む先が無ければランダム
+    if (navigateHistory(1)) return;
     playRandomFromContext(currentUri).then(function (handled) {
       if (!handled) viaSpotify(null);
     });
@@ -4018,6 +4191,8 @@ function init() {
   $("logoutBtn").addEventListener("click", function () {
     tokens = null; me = null; playback = null; frozenMs = null; lastTrackUri = null;
     displayContext = null; expectedSelection = null; listContext = null;
+    playHistory = []; playHistoryIndex = -1; intendedTrack = null;
+    Store.setJson("play-history", null);
     persistDisplayContext(); Store.setJson("list-context", null);
     Store.setJson("tokens", null);
     Store.setJson("last-playback", null);
